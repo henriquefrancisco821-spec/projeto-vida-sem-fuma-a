@@ -7,7 +7,7 @@ import Modal from '../components/Modal.jsx'
 import ReasonCard from '../components/ReasonCard.jsx'
 
 export default function Home({ go }) {
-  const { me, progresso, plano, tempoSemFumar, addLog, toggleGoal } = useApp()
+  const { me, progresso, plano, tempoSemFumar, addLog, toggleGoal, pendentes } = useApp()
   const [now, setNow] = useState(Date.now())
   const [modal, setModal] = useState(null) // 'registro' | 'metas'
   const [trigger, setTrigger] = useState('')
@@ -45,6 +45,13 @@ export default function Home({ go }) {
         <Avatar name={me.name} photo={me.photo} size={44} />
       </header>
 
+      {pendentes > 0 && (
+        <p className="aviso-offline" role="status">
+          {pendentes === 1 ? '1 registro aguardando' : `${pendentes} registros aguardando`} a internet para ser enviado.
+          Os números abaixo atualizam quando a conexão voltar.
+        </p>
+      )}
+
       <section className="counter">
         <small>Você está sem fumar há</small>
         <strong>{d} {d === 1 ? 'Dia' : 'Dias'}, {h}h e {String(m).padStart(2, '0')}min</strong>
@@ -75,13 +82,13 @@ export default function Home({ go }) {
 
       <ReasonCard />
 
-      <a className="help-card" href="https://www.openstreetmap.org/search?query=UBS%20S%C3%A3o%20Paulo" target="_blank" rel="noreferrer">
+      <button className="help-card" onClick={() => go('unidades')}>
         <span className="help-plus"><Icon.plus width={22} /></span>
         <div>
           <b>Precisa de ajuda?</b>
           <small>Encontre a UBS ou CAPS AD mais próximo de você</small>
         </div>
-      </a>
+      </button>
 
       {modal === 'registro' && (
         <Modal title="O que aconteceu?" onClose={() => setModal(null)}>

@@ -11,8 +11,9 @@ PWA de apoio para parar ou reduzir o cigarro. Projeto Integrador – GTI – Sen
 > **Vai usar IA?** Entregue primeiro o arquivo [`CONTEXTO_IA.md`](CONTEXTO_IA.md) inteiro. Ele é a
 > fonte da verdade do projeto: rotas, campos, tabelas, regras e o que já está pronto.
 
-**Situação:** Sprints 0, 1 e 2 concluídas (cadastro, login, perfil, diário, progresso, plano do
-dia e marcos de saúde funcionando de ponta a ponta). Próxima: Sprint 3 (SOS e mapa do SUS).
+**Situação:** Sprints 0 a 3 concluídas (cadastro, login, perfil, diário, progresso, plano do
+dia, marcos de saúde, SOS que funciona sem internet e UBS/CAPS AD mais próximos). Próxima:
+Sprint 4 (comunidade e conteúdos). Modelo do banco: [`docs/projeto-logico.md`](docs/projeto-logico.md).
 
 ---
 
@@ -103,10 +104,12 @@ Saída esperada (resumida):
 ```
 Banco pronto com 15 tabelas: ...
 Marcos de saúde: 6 criados agora, 6 no banco.
+Unidades de saúde: 514 criadas e 0 atualizadas agora; 479 UBS e 35 CAPS AD no banco.
 ```
 
 Isso cria o arquivo `vida_sem_fumaca.db`. Pode rodar o `dados_iniciais.py` de novo quando quiser:
-ele não duplica nada (na segunda vez mostra `0 criados agora, 6 no banco`).
+ele não duplica nada (na segunda vez mostra `0 criados agora` e `0 criadas e 0 atualizadas`).
+Se alguém corrigir um telefone no `backend/dados/unidades_saude.csv`, é só rodar de novo.
 
 ### 2.4 Rodar os testes
 
@@ -114,7 +117,7 @@ ele não duplica nada (na segunda vez mostra `0 criados agora, 6 no banco`).
 pytest
 ```
 
-Esperado: todos passando (`46 passed` no fim da Sprint 2). Os testes usam um banco temporário
+Esperado: todos passando (`75 passed` no fim da Sprint 3). Os testes usam um banco temporário
 próprio, então não mexem no seu `vida_sem_fumaca.db`.
 
 ### 2.5 Ligar a API
@@ -155,7 +158,9 @@ como no aparelho.
 
 > **Testar no celular de verdade:** `npm run dev -- --host` e abra no celular o endereço
 > "Network" que aparecer. Faça isso **só em Wi-Fi de confiança**: com `--host`, qualquer
-> aparelho da mesma rede consegue acessar o seu servidor de desenvolvimento.
+> aparelho da mesma rede consegue acessar o seu servidor de desenvolvimento. Nesse modo o
+> navegador do celular **não libera a localização** (só libera em `localhost` ou HTTPS), então a
+> tela "Ajuda perto de você" só mostra a aba "Salvas". No computador, em `localhost`, funciona.
 >
 > **`npm audit`:** existe um alerta no Vite/esbuild que afeta só o servidor de desenvolvimento.
 > **Não rode `npm audit fix --force`**: ele troca versões sem testar e pode quebrar o app. A
@@ -218,6 +223,8 @@ Depois de um `git pull` que trouxe mudanças, rode de novo, conforme o caso:
 | `No module named 'dotenv'` (ou `fastapi`, `bcrypt`...) | `.venv` não ativado, ou bibliotecas não instaladas | Ative o `.venv` e rode `pip install -r requirements-dev.txt` |
 | `no such table: ...` | Banco ainda não criado ou desatualizado | `python criar_banco.py` e `python dados_iniciais.py` |
 | Marcos de saúde não aparecem na tela de Progresso | Faltou o `dados_iniciais.py` | `python dados_iniciais.py` |
+| "Nenhuma unidade encontrada" na tela de ajuda | Faltou o `dados_iniciais.py` depois do `git pull` da Sprint 3 | `python dados_iniciais.py` |
+| "Não conseguimos a sua localização" | Permissão negada ou app aberto por `http://192.168...` | Permita a localização no navegador; no computador use `localhost` |
 | App mostra "Não foi possível falar com o servidor" | API desligada | Ligue a API (seção 2.5) |
 | Erro de CORS no console do navegador | App aberto em `127.0.0.1:5173` em vez de `localhost:5173` | Use <http://localhost:5173> (é o endereço liberado em `CORS_ORIGINS`) |
 | `npm: command not found` | Node.js não instalado | Seção 1 |
