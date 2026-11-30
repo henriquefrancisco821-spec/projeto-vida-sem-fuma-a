@@ -130,3 +130,39 @@ class ConquistaOut(BaseModel):
     segundos_necessarios: int
     atingida: bool
     data_obtida: Optional[datetime]
+
+
+# ---------- Sprint 3: crises (SOS) e unidades de saúde ----------
+Estrategia = Literal["respiracao", "agua", "jogo", "cvv", "outra"]
+ResultadoCrise = Literal["venceu", "fumou"]
+TipoUnidade = Literal["UBS", "CAPS AD"]
+
+
+class CriseIn(BaseModel):
+    intensidade: int = Field(ge=1, le=5)
+    estrategia: Estrategia
+    resultado: ResultadoCrise
+
+
+class CriseOut(BaseModel):
+    id_crise: int
+    intensidade: int
+    estrategia: Estrategia
+    resultado: ResultadoCrise
+    data_hora: datetime
+
+
+class UnidadeOut(BaseModel):
+    id_unidade: int
+    nome: str
+    tipo: TipoUnidade
+    endereco: str
+    telefone: Optional[str]
+    latitude: float
+    longitude: float
+    distancia_km: Optional[float]  # null quando a busca não manda lat e lng
+    salva: bool  # false para quem não está logado
+
+
+class SalvarUnidadeOut(BaseModel):
+    salva: bool

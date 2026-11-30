@@ -47,25 +47,37 @@ def ler_token(token: str) -> int:
 esquema_bearer = HTTPBearer(auto_error=False)
 
 
+def _usuario_do_token(credenciais: HTTPAuthorizationCredentials | None, db: Session) -> Usuario | None:
+    """Devolve o dono do crachá, ou None se não houver crachá válido."""
+    if credenciais is None:
+        return None
+    try:
+        id_usuario = ler_token(credenciais.credentials)
+    except (jwt.PyJWTError, KeyError, ValueError):
+        return None
+    return db.get(Usuario, id_usuario)
+
+
 def usuario_atual(
     credenciais: HTTPAuthorizationCredentials | None = Depends(esquema_bearer),
     db: Session = Depends(get_db),
 ) -> Usuario:
     """Lê o token do cabeçalho e devolve quem está logado. Regra anti-IDOR:
     o usuário SEMPRE vem daqui, nunca de um número enviado pelo front."""
-    erro = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Sessão inválida ou expirada. Faça login novamente.",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
-    if credenciais is None:
-        raise erro
-    try:
-        id_usuario = ler_token(credenciais.credentials)
-    except (jwt.PyJWTError, KeyError, ValueError):
-        raise erro
-
-    usuario = db.get(Usuario, id_usuario)
+    usuario = _usuario_do_token(credenciais, db)
     if usuario is None:
-        raise erro
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sessão inválida ou expirada. Faça login novamente.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     return usuario
+
+
+def usuario_opcional(
+    credenciais: HTTPAuthorizationCredentials | None = Depends(esquema_bearer),
+    db: Session = Depends(get_db),
+) -> Usuario | None:
+    """Para rotas públicas que mostram algo a mais para quem está logado
+    (ex.: GET /unidades marca as unidades salvas). Sem crachá válido: None, sem erro."""
+    return _usuario_do_token(credenciais, db)
