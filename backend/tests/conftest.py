@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app import models  # noqa: E402,F401
 from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
-from dados_iniciais import gravar_marcos  # noqa: E402
+from dados_iniciais import gravar_marcos, gravar_unidades  # noqa: E402
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -22,6 +22,7 @@ def banco_de_teste():
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     gravar_marcos(db)
+    gravar_unidades(db)
     db.commit()
     db.close()
     yield
