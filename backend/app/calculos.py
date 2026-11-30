@@ -73,6 +73,19 @@ def marcos_atingidos(segundos: int, criterios: list[int]) -> int:
     return sum(1 for c in criterios if segundos >= c)
 
 
+# ---------- Unidades de saúde (seção 4.9) ----------
+RAIO_DA_TERRA_KM = 6371.0
+
+
+def distancia_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    """Distância em linha reta entre dois pontos do mapa (fórmula de Haversine), em km com 1 casa.
+    Não é a distância pelas ruas: serve para ordenar "mais perto primeiro"."""
+    f1, f2 = math.radians(lat1), math.radians(lat2)
+    df, dl = math.radians(lat2 - lat1), math.radians(lng2 - lng1)
+    a = math.sin(df / 2) ** 2 + math.cos(f1) * math.cos(f2) * math.sin(dl / 2) ** 2
+    return round(2 * RAIO_DA_TERRA_KM * math.asin(math.sqrt(a)), 1)
+
+
 # ---------- Apoio do perfil "parou" (seção 4.5) ----------
 DICAS_POR_GATILHO = {
     "Estresse": "Estresse é um dos seus gatilhos. Quando ele vier, respire fundo por 1 minuto antes de decidir qualquer coisa.",
