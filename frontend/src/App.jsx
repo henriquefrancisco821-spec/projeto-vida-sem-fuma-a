@@ -8,8 +8,9 @@ import Comunidade from './screens/Comunidade.jsx'
 import Sos from './screens/Sos.jsx'
 import Progresso from './screens/Progresso.jsx'
 import Perfil from './screens/Perfil.jsx'
+import Unidades from './screens/Unidades.jsx'
 
-const SCREENS = { home: Home, comunidade: Comunidade, sos: Sos, progresso: Progresso, perfil: Perfil }
+const SCREENS = { home: Home, comunidade: Comunidade, sos: Sos, progresso: Progresso, perfil: Perfil, unidades: Unidades }
 
 export default function App() {
   const { me, carregando } = useApp()

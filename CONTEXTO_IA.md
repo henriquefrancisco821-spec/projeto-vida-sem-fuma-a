@@ -1,6 +1,6 @@
 # Vida Sem Fumaça — Contexto do projeto para IA
 
-> Atualizado em 24/11/2026 · Sprints 0, 1 e 2 concluídas · próxima: Sprint 3 (SOS e mapa do SUS)
+> Atualizado em 29/11/2026 · Sprints 0 a 3 concluídas · próxima: Sprint 4 (comunidade e conteúdos)
 >
 > Para instalar e rodar o projeto, veja o `README.md`.
 >
@@ -122,7 +122,9 @@ projeto/
 ├── CONTEXTO_IA.md            ← este arquivo
 ├── README.md                 ← como instalar e rodar (Windows e Linux)
 ├── .gitignore                ← ignora .env, .venv, *.db, node_modules, dist, .pytest_cache
-├── docs/                     ← (a criar) projeto-logico.md, modelo lógico do banco (equipe Banco)
+├── docs/
+│   ├── projeto-logico.md     ← modelo lógico, DER e dicionário de dados (equipe Banco)
+│   └── der.png               ← figura do DER para o documento do PI
 ├── backend/
 │   ├── requirements.txt      ← bibliotecas da API
 │   ├── requirements-dev.txt  ← + pytest e httpx2 (só para quem desenvolve)
@@ -130,14 +132,17 @@ projeto/
 │   ├── .env.example          ← modelo do .env (sem segredos)
 │   ├── .env                  ← NUNCA vai para o GitHub
 │   ├── criar_banco.py        ← 1º: cria as tabelas a partir dos modelos
-│   ├── dados_iniciais.py     ← 2º: grava os marcos de saúde (pode rodar de novo, não duplica)
+│   ├── dados_iniciais.py     ← 2º: grava marcos e unidades (pode rodar de novo: não duplica, atualiza)
+│   ├── dados/
+│   │   ├── unidades_saude.csv← 479 UBS e 35 CAPS AD de São Paulo (dados públicos)
+│   │   └── FONTES.md         ← de onde veio cada dado e o que falta conferir
 │   ├── app/
 │   │   ├── __init__.py
 │   │   ├── main.py           ← cria a API, CORS, inclui os routers, rota /health
 │   │   ├── database.py       ← engine, SessionLocal, Base, get_db (liga as FKs no SQLite)
 │   │   ├── models.py         ← as 15 tabelas (equipe Banco)
 │   │   ├── schemas.py        ← formatos de entrada/saída (Pydantic)
-│   │   ├── seguranca.py      ← hash de senha, token JWT, usuario_atual
+│   │   ├── seguranca.py      ← hash de senha, token JWT, usuario_atual, usuario_opcional
 │   │   ├── regras.py         ← data_alvo, meta ativa, montar a resposta Usuario
 │   │   ├── calculos.py       ← fórmulas puras da seção 4 (não acessa o banco; testadas)
 │   │   ├── datas.py          ← UTC do banco ↔ dia de São Paulo
@@ -146,14 +151,16 @@ projeto/
 │   │       ├── usuarios.py   ← /usuarios/me                           (S1) ✅ · /usuarios/{id}/seguir (S4)
 │   │       ├── registros.py  ← /registros                             (S2) ✅
 │   │       ├── progresso.py  ← /progresso, /plano/hoje, /conquistas   (S2) ✅
-│   │       ├── crises.py     ← /crises                                (S3)
-│   │       ├── unidades.py   ← /unidades                              (S3)
+│   │       ├── crises.py     ← /crises                                (S3) ✅
+│   │       ├── unidades.py   ← /unidades                              (S3) ✅
 │   │       ├── publicacoes.py← /publicacoes e comentários             (S4)
 │   │       └── conteudos.py  ← /conteudos                             (S4)
 │   └── tests/
 │       ├── conftest.py       ← banco temporário só para os testes
 │       ├── test_calculos.py  ← fórmulas da seção 4
-│       └── test_rotas_s2.py  ← rotas da Sprint 2 de ponta a ponta
+│       ├── test_rotas_s2.py  ← rotas da Sprint 2 de ponta a ponta
+│       ├── test_rotas_s3.py  ← crises, unidades e distância
+│       └── test_dados_iniciais.py ← CSV das unidades e o script de dados iniciais
 └── frontend/
     ├── index.html
     ├── package.json
@@ -172,7 +179,7 @@ projeto/
         ├── utils.js          ← formatação, datas locais, newId, listas de gatilhos e metas
         ├── styles.css
         ├── components/       ← Icons, Avatar, BottomNav, Modal, ReasonCard
-        └── screens/          ← Login, Cadastro, Home, Comunidade, Sos, Progresso, Perfil
+        └── screens/          ← Login, Cadastro, Home, Comunidade, Sos, Progresso, Perfil, Unidades
 ```
 
 Regras do front:
@@ -255,7 +262,29 @@ Regras do front:
 - Apoiar e seguir são **alternâncias**: chamar de novo desfaz.
 - Ninguém segue a si mesmo. Só o autor apaga a própria publicação.
 
-### 4.8 Fora da API no MVP
+### 4.8 SOS e funcionamento sem internet (RNF02)
+- O SOS grava a crise (`POST /crises`) **e** um registro (`POST /registros`): `vontade` com
+  `nivel_vontade = intensidade` se venceu; `cigarro` se fumou.
+- Sem internet, esses dois envios entram numa **fila no aparelho** (`vsf:pendentes`) e são enviados
+  quando a conexão volta (evento `online`) ou quando o app abre de novo. A Home mostra quantos
+  estão esperando. A data e hora gravadas são as do envio (a API sempre define a hora).
+- O app guarda a última cópia do perfil e do painel (`vsf:copia`). Assim, abre e mostra o contador
+  e o "meu porquê" mesmo sem internet. Sair da conta apaga a cópia e a fila daquela conta.
+- O token só é apagado quando a API responde **401**. Falta de internet nunca desloga ninguém.
+
+### 4.9 Unidades de saúde (RF09)
+- `distancia_km` = distância **em linha reta** (fórmula de Haversine, `calculos.distancia_km`),
+  com 1 casa decimal. Serve para ordenar; o caminho real vem do botão "Como chegar" (Google Maps
+  pelo endereço).
+- O front arredonda a localização para **3 casas decimais** (uns 100 m) antes de enviar, e a API
+  não grava a posição de ninguém (minimização de dados, LGPD).
+- Posição dos CAPS AD é **aproximada** (1 a 3 km), e algumas UBS precisam ser conferidas: ver
+  `backend/dados/FONTES.md`.
+- A localização do navegador só funciona em `localhost` ou HTTPS. No celular pela rede
+  (`npm run dev -- --host`, endereço `http://192.168...`) o navegador bloqueia; no deploy da
+  Sprint 5 (HTTPS) funciona.
+
+### 4.10 Fora da API no MVP
 - A checklist "Metas de hoje" da home continua só no aparelho (localStorage).
 - Recuperação de senha por e-mail e notificações push ficam para depois da entrega.
 
@@ -292,9 +321,12 @@ Observações:
   defesa em profundidade, caso alguma validação do back falhe.
 - Dados iniciais (seed) ficam no `backend/dados_iniciais.py`, que não duplica o que já existe:
   - ✅ os 6 marcos da seção 4.6 em `conquista` (Sprint 2);
-  - ⏳ amostra de UBS e CAPS AD de São Paulo em `unidade_saude` (Sprint 3, equipe Banco);
+  - ✅ 479 UBS e 35 CAPS AD de São Paulo em `unidade_saude`, lidos de
+    `backend/dados/unidades_saude.csv` (Sprint 3). Unidade com mesmo `nome` e `tipo` é atualizada;
   - ⏳ 5 conteúdos educativos em `conteudo` (Sprint 4).
-- Nunca guardar dados reais de pessoas em testes. Só dados inventados.
+- Nunca guardar dados reais de pessoas em testes. Só dados inventados. (Unidades de saúde são
+  serviços públicos, não pessoas: podem ser reais.)
+- Projeto lógico completo, DER e dicionário de dados: `docs/projeto-logico.md`.
 
 ---
 
@@ -336,8 +368,8 @@ Observações:
 
 ### 6.3 Rotas (22)
 
-**Prontas e na `main`:** as 10 rotas das Sprints 0, 1 e 2. As das Sprints 3 e 4 são o combinado
-para as próximas etapas: siga estes nomes e formatos ao criá-las.
+**Prontas:** as 13 rotas das Sprints 0 a 3. As da Sprint 4 são o combinado para a próxima etapa:
+siga estes nomes e formatos ao criá-las.
 
 | Sprint | Método e rota | Acesso | Resposta |
 | --- | --- | --- | --- |
@@ -352,7 +384,7 @@ para as próximas etapas: siga estes nomes e formatos ao criá-las.
 | 2 | `GET /registros?dias=7` | Token | 200 lista de `Registro` (1 a 90 dias, mais novo primeiro) |
 | 2 | `GET /conquistas` | Token | 200 lista de `Conquista` |
 | 3 | `POST /crises` | Token | 201 `Crise` |
-| 3 | `GET /unidades?lat=&lng=&tipo=&limite=10` | Pública | 200 lista de `Unidade` (mais perto primeiro) |
+| 3 | `GET /unidades?lat=&lng=&tipo=&limite=10&salvas=false` | Pública (token opcional) | 200 lista de `Unidade` (mais perto primeiro) |
 | 3 | `POST /unidades/{id}/salvar` | Token | 200 `{"salva": true}` (alterna) |
 | 4 | `GET /publicacoes?categoria=&pagina=1` | Token | 200 `Feed` (20 por página) |
 | 4 | `POST /publicacoes` | Token | 201 `Publicacao` |
@@ -481,11 +513,21 @@ Perfil `parou`:
 Valores de `estrategia`: `respiracao`, `agua`, `jogo`, `cvv`, `outra`.
 Se `resultado` for `fumou`, o front também envia um `POST /registros` do tipo `cigarro`.
 
-**`Unidade`** (`tipo` na URL: `UBS` ou `CAPS AD`; sem `tipo`, traz as duas)
+**`Unidade`**
 ```json
-{ "id_unidade": 3, "nome": "UBS Santo Amaro", "tipo": "UBS", "endereco": "Rua Exemplo, 100",
-  "telefone": "(11) 0000-0000", "latitude": -23.65, "longitude": -46.71, "distancia_km": 1.8 }
+{ "id_unidade": 3, "nome": "UBS Santo Amaro - Dr. Sérgio Villaça Braga", "tipo": "UBS",
+  "endereco": "R. Conde de Itu, 359 - Santo Amaro, 04741-000", "telefone": "(11) 5237-7068",
+  "latitude": -23.647698, "longitude": -46.701792, "distancia_km": 2.4, "salva": false }
 ```
+Parâmetros de `GET /unidades`:
+- `lat` e `lng`: juntos ou nenhum (só um → 422). Com eles, ordena pela distância; sem eles,
+  ordena pelo nome e `distancia_km` vem `null`.
+- `tipo`: `UBS` ou `CAPS AD` (na URL: `CAPS%20AD`); sem `tipo`, traz as duas.
+- `limite`: 1 a 50, padrão 10.
+- `salvas=true`: só as unidades que a pessoa salvou (exige token; sem token → 401).
+- Com token válido, `salva` diz se a pessoa salvou a unidade; sem token (ou token inválido), é
+  sempre `false` e a rota funciona normalmente.
+- `telefone` pode vir `null` (ainda não conferido).
 
 **`Feed`** e **`Publicacao`**
 ```json
@@ -578,10 +620,13 @@ O `api.js` (função `usuarioDaApi` e objeto `CAMPOS_DA_API`) e o `state.jsx` tr
 | `posts[].type` | `categoria` | Sprint 4 |
 | `posts[].apoios/comentarios` | `qtd_apoios/qtd_comentarios` | Sprint 4 |
 | `supported`, `following` | `apoiado_por_mim`, `seguindo_autor` | Sprint 4. Seguir é por `id_usuario`, não por nome |
-| `addCrise()` | `POST /crises` | Sprint 3 (hoje grava no aparelho) |
+| `registrarCrise({ intensidade, estrategia, resultado })` | `POST /crises` + `POST /registros` | Sem internet, vai para a fila (seção 4.8) |
+| `buscarUnidades({ lat, lng, tipo, salvas })` | `GET /unidades` | Pede 15 unidades |
+| `salvarUnidade(id)` | `POST /unidades/{id}/salvar` | Devolve `{ ok, salva }` |
+| `pendentes` | (fila no aparelho) | Quantos envios esperam internet |
 
-**Removidos do front na Sprint 2** (não recriar): `computeStats()`, `dailyLimit()` e `MILESTONES`.
-Esses cálculos agora vêm da API.
+**Removidos do front** (não recriar): `computeStats()`, `dailyLimit()` e `MILESTONES` (Sprint 2;
+os cálculos vêm da API) e `addCrise()` (Sprint 3; trocado por `registrarCrise()`).
 
 Token: fica no `localStorage` com a chave `vsf:token` e vai em toda chamada como
 `Authorization: Bearer ...`. Resposta 401 com token → o `api.js` apaga o token e dispara o evento
@@ -605,9 +650,9 @@ Use esta tabela para conferir se uma funcionalidade está ligada de ponta a pont
 | RF05 | Limite do dia / apoio | `Home.jsx` | `plano` | `GET /plano/hoje` | `meta`, `gatilho_usuario`, `registro_consumo` | 2 | ✅ |
 | RF03 | Gráfico de 7 dias | `Progresso.jsx` | `registros` | `GET /registros?dias=7` | `registro_consumo` | 2 | ✅ |
 | RF07 | Marcos de saúde | `Progresso.jsx` | `conquistas` | `GET /conquistas` | `conquista` | 2 | ✅ |
-| RF08 | Botão SOS (crise) | `Sos.jsx` | `addCrise()` → API | `POST /crises` | `registro_crise` | 3 | ⏳ tela pronta, grava no aparelho |
-| RF02, RF08 | Porquê no SOS sem internet | `Sos.jsx`, `ReasonCard.jsx` | usa `me` guardado no aparelho | `GET /usuarios/me` | `usuario` | 3 | ⏳ |
-| RF09 | UBS e CAPS AD próximos | `Home.jsx` (card de ajuda) + tela de mapa | `buscarUnidades()` (nova) | `GET /unidades` | `unidade_saude`, `usuario_unidade` | 3 | ⏳ |
+| RF08 | Botão SOS (crise) | `Sos.jsx` | `registrarCrise()` | `POST /crises` + `POST /registros` | `registro_crise`, `registro_consumo` | 3 | ✅ (funciona offline) |
+| RF02, RF08 | Porquê no SOS sem internet | `Sos.jsx`, `ReasonCard.jsx` | cópia do perfil (`vsf:copia`) | `GET /usuarios/me` | `usuario` | 3 | ✅ |
+| RF09 | UBS e CAPS AD próximos | `Unidades.jsx` (pelo card "Precisa de ajuda?" e pelo SOS) | `buscarUnidades()`, `salvarUnidade()` | `GET /unidades`, `POST /unidades/{id}/salvar` | `unidade_saude`, `usuario_unidade` | 3 | ✅ |
 | RF10 | Feed e publicar | `Comunidade.jsx` | `addPost()` | `GET`/`POST /publicacoes` | `publicacao` | 4 | ⏳ local |
 | RF10 | Apoiar | `Comunidade.jsx` | `toggleSupport()` | `POST /publicacoes/{id}/apoio` | `apoio` | 4 | ⏳ local |
 | RF10 | Comentar | `Comunidade.jsx` | `comentar()` (nova) | `/publicacoes/{id}/comentarios` | `comentario` | 4 | ⏳ |
@@ -627,8 +672,8 @@ Use esta tabela para conferir se uma funcionalidade está ligada de ponta a pont
 | 0 | 06/11 a 12/11 | Fundação: API no ar, banco criado, front abrindo | ✅ |
 | 1 | 13/11 a 19/11 | Conta, login, cadastro e perfil | ✅ |
 | 2 | 20/11 a 26/11 | Home com progresso real e registros | ✅ |
-| 3 | 27/11 a 03/12 | SOS offline e mapa do SUS | próxima |
-| 4 | 04/12 a 10/12 | Comunidade e conteúdos | |
+| 3 | 27/11 a 03/12 | SOS offline e mapa do SUS | ✅ |
+| 4 | 04/12 a 10/12 | Comunidade e conteúdos | próxima |
 | 5 | 11/12 a 17/12 | Deploy na AWS, testes, apresentação | |
 
 ### Git
@@ -671,12 +716,16 @@ Use esta tabela para conferir se uma funcionalidade está ligada de ponta a pont
 - Sprint 2: `calculos.py`, rotas `/registros`, `/progresso`, `/plano/hoje` e `/conquistas`,
   `dados_iniciais.py` com os marcos, testes automáticos (`pytest`), Home, Progresso e diário do
   front lendo da API (`api.js`).
+- Sprint 3: `docs/projeto-logico.md` com DER e dicionário de dados; 479 UBS e 35 CAPS AD no
+  `dados_iniciais.py`; rotas `/crises` e `/unidades`; SOS gravando na API com fila offline; app
+  abre sem internet; tela "Ajuda perto de você".
 
 **Pendências:**
-- Banco: `docs/projeto-logico.md`; atualizar o DER e o Quadro 8 do documento do PI (tabelas
-  `apoio` e `seguidor`); preparar a amostra de UBS e CAPS AD (dados públicos, sem pessoas) para a Sprint 3.
-- Back (Sprint 3): `POST /crises`, `GET /unidades` com distância, `POST /unidades/{id}/salvar`.
-- Front (Sprint 3): `addCrise()` chamando a API; tela de mapa com as unidades.
+- Banco: colocar o `docs/der.png` no documento do PI (DER e Quadro 8, agora com `apoio` e
+  `seguidor`); conferir os dados das unidades (lista em `backend/dados/FONTES.md`); preparar os
+  5 conteúdos educativos para a Sprint 4.
+- Back (Sprint 4): rotas de publicações, comentários, apoio, seguir e conteúdos.
+- Front (Sprint 4): Comunidade lendo da API; tela de conteúdos.
 - Card próprio: atualizar o Vite (alerta do `npm audit`), testando antes de subir.
 
 **Decisões em aberto:**
@@ -692,16 +741,17 @@ Cole este arquivo inteiro e depois um destes pedidos:
 **Banco**
 ```
 Siga o CONTEXTO_IA.md acima. Este é o meu dados_iniciais.py atual: [cole].
-Tarefa: [ex.: adicionar uma amostra de UBS e CAPS AD de São Paulo em unidade_saude], com os campos
-da seção 5, sem duplicar o que já existe (igual à função gravar_marcos). Use só dados públicos
-das unidades, nunca dados de pessoas. Antes do código, liste o que vai criar e alterar.
+Tarefa: [ex.: adicionar os 5 conteúdos educativos em conteudo], com os campos da seção 5, sem
+duplicar o que já existe (igual às funções gravar_marcos e gravar_unidades). Inclua o teste em
+tests/test_dados_iniciais.py e cite a fonte de cada conteúdo. Antes do código, liste o que vai
+criar e alterar.
 ```
 
 **Back-end**
 ```
 Siga o CONTEXTO_IA.md acima. Estes são os arquivos atuais: [cole schemas.py, models.py e um router
 pronto parecido, ex.: registros.py].
-Tarefa: criar a rota [ex.: POST /crises] exatamente como nas seções 4 e 6.
+Tarefa: criar a rota [ex.: POST /publicacoes] exatamente como nas seções 4 e 6.
 Use usuario_atual para identificar o usuário e as funções do datas.py para datas.
 Fórmulas vão no calculos.py. Inclua os testes em backend/tests (pytest, usando a fixture "cliente"
 do conftest.py). Antes do código, liste o que vai criar e alterar.
@@ -710,7 +760,7 @@ do conftest.py). Antes do código, liste o que vai criar e alterar.
 **Front-end**
 ```
 Siga o CONTEXTO_IA.md acima. Estes são os arquivos atuais: [cole api.js, state.jsx e a tela].
-Tarefa: trocar a função [ex.: addCrise()] do state.jsx para chamar a rota da seção 6 usando api()
+Tarefa: trocar a função [ex.: addPost()] do state.jsx para chamar a rota da seção 6 usando api()
 do api.js, traduzindo os nomes pela seção 8. Não use fetch dentro das telas.
 Antes do código, liste as diferenças.
 ```
