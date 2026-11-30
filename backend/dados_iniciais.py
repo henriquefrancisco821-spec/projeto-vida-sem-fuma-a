@@ -4,12 +4,18 @@ Uso (dentro da pasta backend, com o .venv ativo), DEPOIS do criar_banco.py:
     python dados_iniciais.py
 
 Pode rodar quantas vezes quiser: o que já existe não é duplicado.
-Sprint 2: marcos de saúde. Sprints 3 e 4: unidades de saúde e conteúdos entram aqui também.
+Sprint 2: marcos de saúde. Sprint 3: UBS e CAPS AD. Sprint 4: conteúdos educativos.
 """
+import csv
+from pathlib import Path
+
 from sqlalchemy import func, select
 
 from app.database import SessionLocal
-from app.models import Conquista
+from app.models import Conquista, UnidadeSaude
+
+# Lista de UBS e CAPS AD da cidade de São Paulo. De onde veio cada dado: dados/FONTES.md
+ARQUIVO_UNIDADES = Path(__file__).parent / "dados" / "unidades_saude.csv"
 
 MINUTO = 60
 HORA = 60 * MINUTO
@@ -39,12 +45,51 @@ def gravar_marcos(db) -> int:
     return len(novos)
 
 
+def ler_unidades(arquivo: Path = ARQUIVO_UNIDADES) -> list[dict]:
+    """Lê o CSV (separado por ponto e vírgula). Telefone vazio vira None."""
+    with open(arquivo, encoding="utf-8", newline="") as f:
+        return [
+            {
+                "nome": linha["nome"].strip(),
+                "tipo": linha["tipo"].strip(),
+                "endereco": linha["endereco"].strip(),
+                "telefone": linha["telefone"].strip() or None,
+                "latitude": float(linha["latitude"]),
+                "longitude": float(linha["longitude"]),
+            }
+            for linha in csv.DictReader(f, delimiter=";")
+        ]
+
+
+def gravar_unidades(db, arquivo: Path = ARQUIVO_UNIDADES) -> tuple[int, int]:
+    """Cria as unidades novas e atualiza as que já existem (mesmo nome e tipo).
+    Assim, quem corrigir um telefone no CSV só precisa rodar o script de novo.
+    Devolve (criadas, atualizadas)."""
+    existentes = {(u.nome, u.tipo): u for u in db.scalars(select(UnidadeSaude))}
+    criadas = atualizadas = 0
+    for dados in ler_unidades(arquivo):
+        unidade = existentes.get((dados["nome"], dados["tipo"]))
+        if unidade is None:
+            db.add(UnidadeSaude(**dados))
+            criadas += 1
+        elif any(getattr(unidade, campo) != valor for campo, valor in dados.items()):
+            for campo, valor in dados.items():
+                setattr(unidade, campo, valor)
+            atualizadas += 1
+    return criadas, atualizadas
+
+
 if __name__ == "__main__":
     db = SessionLocal()
     try:
         criados = gravar_marcos(db)
+        criadas, atualizadas = gravar_unidades(db)
         db.commit()
         total = db.scalar(select(func.count()).select_from(Conquista))
         print(f"Marcos de saúde: {criados} criados agora, {total} no banco.")
+        total_ubs = db.scalar(select(func.count()).where(UnidadeSaude.tipo == "UBS"))
+        total_caps = db.scalar(select(func.count()).where(UnidadeSaude.tipo == "CAPS AD"))
+        print(f"Unidades de saúde: {criadas} criadas e {atualizadas} atualizadas agora; "
+              f"{total_ubs} UBS e {total_caps} CAPS AD no banco.")
     finally:
         db.close()
