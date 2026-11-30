@@ -5,8 +5,11 @@ import re
 from sqlalchemy import func, select
 
 from app.database import SessionLocal
-from app.models import Conquista, UnidadeSaude
-from dados_iniciais import ARQUIVO_UNIDADES, gravar_marcos, gravar_unidades, ler_unidades
+from sqlalchemy import create_engine, inspect, text
+
+from app.models import Conquista, Conteudo, UnidadeSaude
+from criar_banco import acrescentar_colunas_novas
+from dados_iniciais import ARQUIVO_UNIDADES, CONTEUDOS, gravar_conteudos, gravar_marcos, gravar_unidades, ler_unidades
 
 UNIDADES = ler_unidades()
 
@@ -77,3 +80,45 @@ def test_correcao_no_csv_atualiza_a_unidade(tmp_path):
         db.commit()
     finally:
         db.close()
+
+
+# ---------- Sprint 4: conteúdos educativos ----------
+def test_cinco_conteudos_com_fonte_oficial():
+    assert len(CONTEUDOS) == 5
+    for c in CONTEUDOS:
+        assert 0 < len(c["titulo"]) <= 120 and 0 < len(c["categoria"]) <= 40
+        assert c["fonte"] and len(c["fonte"]) <= 120
+        # Só fontes oficiais, sempre por HTTPS
+        assert re.match(r"https://(ninho\.inca\.gov\.br|prefeitura\.sp\.gov\.br|www\.gov\.br)/", c["link"]), c["link"]
+        assert len(c["link"]) <= 300
+
+
+def test_titulos_dos_conteudos_nao_se_repetem():
+    # gravar_conteudos usa o título para saber se o conteúdo já existe
+    titulos = [c["titulo"] for c in CONTEUDOS]
+    assert len(titulos) == len(set(titulos))
+
+
+def test_conteudos_nao_duplicam():
+    db = SessionLocal()
+    try:
+        assert gravar_conteudos(db) == (0, 0)
+        assert db.scalar(select(func.count()).select_from(Conteudo)) == 5
+    finally:
+        db.close()
+
+
+def test_migracao_acrescenta_coluna_nova_sem_perder_dados(tmp_path):
+    # Banco "antigo": tabela conteudo da Sprint 1, sem fonte e link, com uma linha
+    motor = create_engine(f"sqlite:///{tmp_path / 'antigo.db'}")
+    with motor.begin() as c:
+        c.execute(text("CREATE TABLE conteudo (id_conteudo INTEGER PRIMARY KEY, titulo VARCHAR(120), "
+                       "categoria VARCHAR(40), resumo TEXT, data_publicacao DATE)"))
+        c.execute(text("INSERT INTO conteudo (titulo, categoria, resumo) VALUES ('Antigo', 'saude', 'texto')"))
+
+    assert sorted(acrescentar_colunas_novas(motor)) == ["conteudo.fonte", "conteudo.link"]
+    colunas = {col["name"] for col in inspect(motor).get_columns("conteudo")}
+    assert {"fonte", "link"} <= colunas
+    with motor.connect() as c:
+        assert c.execute(text("SELECT titulo FROM conteudo")).scalar() == "Antigo"  # o dado continua lá
+    assert acrescentar_colunas_novas(motor) == []  # rodar de novo não faz nada

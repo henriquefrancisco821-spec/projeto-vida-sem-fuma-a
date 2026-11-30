@@ -1,6 +1,6 @@
 # Projeto lógico do banco de dados — Vida Sem Fumaça
 
-> Equipe Banco (Daniel e Leonardo) · Atualizado em 29/11/2026 (Sprint 3)
+> Equipe Banco (Daniel e Leonardo) · Atualizado em 30/11/2026 (Sprint 4)
 >
 > Este documento descreve o banco **como ele está no código** (`backend/app/models.py`). O
 > dicionário de dados (seção 5) foi gerado a partir do próprio `models.py`, então não pode
@@ -149,6 +149,8 @@ erDiagram
         string categoria
         text resumo
         date data_publicacao "nulo"
+        string fonte "nulo"
+        string link "nulo"
     }
     usuario_conteudo {
         int id_usuario PK, FK
@@ -202,6 +204,14 @@ pertence a exatamente um usuário.
 - Datas em **UTC** no banco; a API converte para o horário de São Paulo ao responder.
 - O app pode ser usado de forma anônima: na comunidade aparece só o `apelido`.
 
+**Evolução do modelo (migração simples).**
+- O `create_all` só cria tabelas que não existem. Quando o modelo ganha uma **coluna opcional**
+  (na Sprint 4: `conteudo.fonte` e `conteudo.link`), o `criar_banco.py` roda
+  `ALTER TABLE ... ADD COLUMN` nas tabelas que já existem. Assim ninguém perde os dados de teste.
+- Mudança maior (renomear, apagar ou tornar obrigatória uma coluna) ainda exige apagar o banco e
+  criar de novo. No deploy com dados reais, isso será feito com uma ferramenta de migração
+  (Alembic), que guarda o histórico de cada alteração.
+
 **Desempenho.**
 - Índices nas consultas mais comuns: `(id_usuario, data_hora)` em `registro_consumo` e
   `registro_crise` ("registros desta pessoa neste período"), `email` (login) e `data_hora` de
@@ -249,6 +259,8 @@ Tipos como o SQLAlchemy os cria (no PostgreSQL, `DATETIME` vira `TIMESTAMP`).
 | `categoria` | VARCHAR(40) | não |  |  |
 | `resumo` | TEXT | não |  |  |
 | `data_publicacao` | DATE | sim |  |  |
+| `fonte` | VARCHAR(120) | sim |  |  |
+| `link` | VARCHAR(300) | sim |  |  |
 
 ### `gatilho_usuario`
 
@@ -320,7 +332,7 @@ Regras (CHECK): `quantidade >= 0` · `nivel_vontade IS NULL OR nivel_vontade BET
 | `estrategia` | VARCHAR(60) | não |  |  |
 | `resultado` | VARCHAR(30) | não |  |  |
 
-Regras (CHECK): `resultado IN ('venceu', 'fumou')` · `estrategia IN ('respiracao', 'agua', 'jogo', 'cvv', 'outra')` · `intensidade BETWEEN 1 AND 5`
+Regras (CHECK): `resultado IN ('venceu', 'fumou')` · `intensidade BETWEEN 1 AND 5` · `estrategia IN ('respiracao', 'agua', 'jogo', 'cvv', 'outra')`
 
 Índices: `ix_crise_usuario_data (id_usuario, data_hora)`
 
@@ -389,7 +401,6 @@ Regras (CHECK): `perfil IN ('fuma', 'parou')`
 | `id_usuario` | INTEGER | não | PK, FK → `usuario.id_usuario` (CASCADE) |  |
 | `id_unidade` | INTEGER | não | PK, FK → `unidade_saude.id_unidade` (CASCADE) |  |
 
-
 ## 6. Dados iniciais
 
 O `backend/dados_iniciais.py` grava os dados fixos do app. Pode rodar quantas vezes quiser: não
@@ -399,7 +410,7 @@ duplica, e atualiza o que mudou.
 | --- | --- | --- |
 | `conquista` | 6 marcos de saúde (20 min, 12 h, 2 dias, 2 semanas, 3 meses, 1 ano) | 2 |
 | `unidade_saude` | 479 UBS e 35 CAPS AD da cidade de São Paulo, do arquivo `backend/dados/unidades_saude.csv` | 3 |
-| `conteudo` | Conteúdos educativos | 4 (pendente) |
+| `conteudo` | 5 conteúdos educativos, cada um com `fonte` e `link` oficiais (INCA e Prefeitura de SP), escritos no `CONTEUDOS` do próprio script | 4 |
 
 De onde veio cada dado das unidades e o que ainda falta conferir: [`backend/dados/FONTES.md`](../backend/dados/FONTES.md).
 
