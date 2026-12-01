@@ -90,6 +90,14 @@ export default function Home({ go }) {
         </div>
       </button>
 
+      <button className="help-card aprender" onClick={() => go('conteudos')}>
+        <span className="help-plus"><Icon.bookmark width={20} /></span>
+        <div>
+          <b>Aprenda sobre parar</b>
+          <small>Fissura, abstinência, tratamento gratuito e mitos</small>
+        </div>
+      </button>
+
       {modal === 'registro' && (
         <Modal title="O que aconteceu?" onClose={() => setModal(null)}>
           <label className="lbl">Gatilho (opcional)

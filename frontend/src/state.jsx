@@ -6,7 +6,8 @@ import { newId } from './utils.js'
 //   Sprint 1: cadastro, login e perfil (/auth/cadastro, /auth/login, /usuarios/me)
 //   Sprint 2: diário, progresso, plano do dia e marcos (/registros, /progresso, /plano/hoje, /conquistas)
 //   Sprint 3: crises do SOS e unidades de saúde (/crises, /unidades)
-// Ainda fica no aparelho (localStorage), até as rotas da Sprint 4: metas do dia (checklist) e comunidade.
+//   Sprint 4: comunidade e conteúdos (/publicacoes, /usuarios/{id}/seguir, /conteudos)
+// Só a checklist "Metas de hoje" continua apenas no aparelho (localStorage).
 // A senha NUNCA é guardada no aparelho: ela vai uma única vez para a API.
 //
 // Sem internet (RNF02): o app abre com a última cópia do perfil e do painel guardada no aparelho,
@@ -28,22 +29,24 @@ function gravarJson(chave, valor) {
 // Erro sem status = a requisição nem chegou na API (sem internet ou servidor fora do ar)
 const semConexao = (e) => e?.status === undefined
 
-const seedPosts = [
-  { id: 'p1', author: 'Ana', type: 'conquista', ago: 'há 2h', apoios: 24, comentarios: 5,
-    text: 'Passei pela primeira semana limpa, estou extremamente orgulhosa e contente com o aplicativo' },
-  { id: 'p2', author: 'João', type: 'ajuda', ago: 'há 2h', apoios: 2000, comentarios: 867,
-    text: 'Preciso de ajuda, agora a pouco tive o primeiro momento de crise. Passei pelo momento estressante e estou com muita vontade de usar, o que posso fazer?' },
-]
+// Chamada simples à API para as telas: devolve { ok: true, dados } ou { ok: false, msg }
+async function chamar(caminho, opcoes) {
+  try {
+    return { ok: true, dados: await api(caminho, opcoes) }
+  } catch (e) {
+    return { ok: false, msg: e.message, status: e.status }
+  }
+}
 
-const LOCAL_PADRAO = { goals: { date: '', done: [] }, following: [], supported: [] }
+const LOCAL_PADRAO = { goals: { date: '', done: [] } }
 const PAINEL_VAZIO = { progresso: null, plano: null, registros: [], conquistas: [], recebidoEm: 0 }
 
 function load() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY))
-    if (raw && raw.locais) return raw
+    if (raw && raw.locais) return { locais: raw.locais } // "posts" antigos de exemplo são descartados
   } catch { /* ignora */ }
-  return { locais: {}, posts: seedPosts }
+  return { locais: {} }
 }
 
 const Ctx = createContext(null)
@@ -211,6 +214,7 @@ export function AppProvider({ children }) {
     logout() {
       apagarToken()
       gravarJson(CHAVE_COPIA, null)
+      gravarJson('vsf:conteudos', null) // cópia dos conteúdos marca o que ESTA conta salvou
       gravarJson(CHAVE_FILA, lerJson(CHAVE_FILA, []).filter((i) => i.email !== usuario?.email))
       setFila(lerJson(CHAVE_FILA, []))
       setUsuario(null)
@@ -285,20 +289,53 @@ export function AppProvider({ children }) {
       }
     },
 
-    // Futuro: POST /publicacoes, /apoio e /seguir (Sprint 4)
-    addPost(text, type, photo) {
-      const post = { id: newId(), author: me.name, ts: Date.now(), type, text, photo, apoios: 0, comentarios: 0, mine: true }
-      setDb((d) => ({ ...d, posts: [post, ...d.posts] }))
+    // ---------- Comunidade (Sprint 4) ----------
+    // GET /publicacoes: feed com 20 por página. "filtro": todos | conquista | ajuda | seguindo
+    carregarFeed(filtro = 'todos', pagina = 1) {
+      const p = new URLSearchParams({ pagina: String(pagina) })
+      if (filtro === 'seguindo') p.set('seguindo', 'true')
+      else if (filtro !== 'todos') p.set('categoria', filtro)
+      return chamar(`/publicacoes?${p}`)
     },
 
-    toggleSupport(postId) {
-      const has = (me.supported || []).includes(postId)
-      patchLocal({ supported: has ? me.supported.filter((i) => i !== postId) : [...(me.supported || []), postId] })
+    // POST /publicacoes
+    publicar({ texto, categoria, foto }) {
+      return chamar('/publicacoes', { method: 'POST', body: { texto, categoria, foto: foto || null } })
     },
 
-    toggleFollow(name) {
-      const has = (me.following || []).includes(name)
-      patchLocal({ following: has ? me.following.filter((n) => n !== name) : [...(me.following || []), name] })
+    // DELETE /publicacoes/{id} (só o autor)
+    apagarPublicacao(id) {
+      return chamar(`/publicacoes/${id}`, { method: 'DELETE' })
+    },
+
+    // POST /publicacoes/{id}/apoio (alterna). Devolve { apoiado, qtd_apoios }
+    apoiar(id) {
+      return chamar(`/publicacoes/${id}/apoio`, { method: 'POST' })
+    },
+
+    // GET e POST /publicacoes/{id}/comentarios
+    verComentarios(id) {
+      return chamar(`/publicacoes/${id}/comentarios`)
+    },
+    comentar(id, texto) {
+      return chamar(`/publicacoes/${id}/comentarios`, { method: 'POST', body: { texto } })
+    },
+
+    // POST /usuarios/{id}/seguir (alterna). Seguir é por id, não por nome (dois "João" são pessoas diferentes)
+    seguir(idUsuario) {
+      return chamar(`/usuarios/${idUsuario}/seguir`, { method: 'POST' })
+    },
+
+    // ---------- Conteúdos educativos (Sprint 4) ----------
+    buscarConteudos({ categoria, salvos } = {}) {
+      const p = new URLSearchParams()
+      if (categoria) p.set('categoria', categoria)
+      if (salvos) p.set('salvos', 'true')
+      const busca = p.toString() // (p.size não existe em celulares mais antigos)
+      return chamar(`/conteudos${busca ? `?${busca}` : ''}`)
+    },
+    salvarConteudo(id) {
+      return chamar(`/conteudos/${id}/salvar`, { method: 'POST' })
     },
   }
 
