@@ -6,9 +6,9 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.routers import auth, crises, progresso, registros, unidades, usuarios
+from app.routers import auth, conteudos, crises, progresso, publicacoes, registros, unidades, usuarios
 
-app = FastAPI(title="Vida Sem Fumaça API", version="0.4.0")
+app = FastAPI(title="Vida Sem Fumaça API", version="0.5.0")
 
 # Só os endereços listados no .env podem chamar a API pelo navegador
 origens = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
@@ -26,6 +26,8 @@ app.include_router(registros.router)
 app.include_router(progresso.router)
 app.include_router(crises.router)
 app.include_router(unidades.router)
+app.include_router(publicacoes.router)
+app.include_router(conteudos.router)
 
 
 @app.get("/health", tags=["Saúde da API"])

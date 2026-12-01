@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal, Optional
 
-from pydantic import BaseModel, EmailStr, Field, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 # Os "formulários" de entrada e saída de cada rota, com os nomes do contrato da API
 Perfil = Literal["fuma", "parou"]
@@ -166,3 +166,82 @@ class UnidadeOut(BaseModel):
 
 class SalvarUnidadeOut(BaseModel):
     salva: bool
+
+
+# ---------- Sprint 4: comunidade e conteúdos ----------
+Categoria = Literal["conquista", "ajuda"]
+
+
+class PublicacaoIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)  # "   " vira "" e é recusado
+    texto: str = Field(min_length=1, max_length=500)
+    categoria: Categoria
+    foto: Optional[Foto] = None
+
+
+class AutorOut(BaseModel):
+    id_usuario: int
+    apelido: str
+    foto_perfil: Optional[str]
+    dias_sem_fumar: int
+
+
+class PublicacaoOut(BaseModel):
+    id_publicacao: int
+    autor: AutorOut
+    texto: str
+    categoria: Categoria
+    foto: Optional[str]
+    data_hora: datetime
+    qtd_apoios: int
+    qtd_comentarios: int
+    apoiado_por_mim: bool
+    seguindo_autor: bool
+    minha: bool
+
+
+class FeedOut(BaseModel):
+    itens: list[PublicacaoOut]
+    pagina: int
+    tem_mais: bool
+
+
+class ApoioOut(BaseModel):
+    apoiado: bool
+    qtd_apoios: int
+
+
+class ComentarioIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    texto: str = Field(min_length=1, max_length=300)
+
+
+class AutorComentarioOut(BaseModel):
+    id_usuario: int
+    apelido: str
+
+
+class ComentarioOut(BaseModel):
+    id_comentario: int
+    autor: AutorComentarioOut
+    texto: str
+    data_hora: datetime
+
+
+class SeguirOut(BaseModel):
+    seguindo: bool
+
+
+class ConteudoOut(BaseModel):
+    id_conteudo: int
+    titulo: str
+    categoria: str
+    resumo: str
+    data_publicacao: Optional[date]
+    fonte: Optional[str]
+    link: Optional[str]
+    salvo: bool  # false para quem não está logado
+
+
+class SalvarConteudoOut(BaseModel):
+    salvo: bool
