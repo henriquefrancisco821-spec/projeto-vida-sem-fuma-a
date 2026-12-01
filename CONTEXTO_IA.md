@@ -1,6 +1,6 @@
 # Vida Sem Fumaça — Contexto do projeto para IA
 
-> Atualizado em 29/11/2026 · Sprints 0 a 3 concluídas · próxima: Sprint 4 (comunidade e conteúdos)
+> Atualizado em 30/11/2026 · Sprints 0 a 4 concluídas · próxima: Sprint 5 (deploy na AWS e apresentação)
 >
 > Para instalar e rodar o projeto, veja o `README.md`.
 >
@@ -131,7 +131,7 @@ projeto/
 │   ├── pytest.ini            ← configuração dos testes
 │   ├── .env.example          ← modelo do .env (sem segredos)
 │   ├── .env                  ← NUNCA vai para o GitHub
-│   ├── criar_banco.py        ← 1º: cria as tabelas a partir dos modelos
+│   ├── criar_banco.py        ← 1º: cria as tabelas e acrescenta colunas novas opcionais (migração simples)
 │   ├── dados_iniciais.py     ← 2º: grava marcos e unidades (pode rodar de novo: não duplica, atualiza)
 │   ├── dados/
 │   │   ├── unidades_saude.csv← 479 UBS e 35 CAPS AD de São Paulo (dados públicos)
@@ -148,18 +148,19 @@ projeto/
 │   │   ├── datas.py          ← UTC do banco ↔ dia de São Paulo
 │   │   └── routers/
 │   │       ├── auth.py       ← /auth/cadastro, /auth/login            (S1) ✅
-│   │       ├── usuarios.py   ← /usuarios/me                           (S1) ✅ · /usuarios/{id}/seguir (S4)
+│   │       ├── usuarios.py   ← /usuarios/me (S1) ✅ · /usuarios/{id}/seguir (S4) ✅
 │   │       ├── registros.py  ← /registros                             (S2) ✅
 │   │       ├── progresso.py  ← /progresso, /plano/hoje, /conquistas   (S2) ✅
 │   │       ├── crises.py     ← /crises                                (S3) ✅
 │   │       ├── unidades.py   ← /unidades                              (S3) ✅
-│   │       ├── publicacoes.py← /publicacoes e comentários             (S4)
-│   │       └── conteudos.py  ← /conteudos                             (S4)
+│   │       ├── publicacoes.py← /publicacoes, apoio e comentários      (S4) ✅
+│   │       └── conteudos.py  ← /conteudos                             (S4) ✅
 │   └── tests/
 │       ├── conftest.py       ← banco temporário só para os testes
 │       ├── test_calculos.py  ← fórmulas da seção 4
 │       ├── test_rotas_s2.py  ← rotas da Sprint 2 de ponta a ponta
 │       ├── test_rotas_s3.py  ← crises, unidades e distância
+│       ├── test_rotas_s4.py  ← comunidade, seguir e conteúdos
 │       └── test_dados_iniciais.py ← CSV das unidades e o script de dados iniciais
 └── frontend/
     ├── index.html
@@ -179,7 +180,7 @@ projeto/
         ├── utils.js          ← formatação, datas locais, newId, listas de gatilhos e metas
         ├── styles.css
         ├── components/       ← Icons, Avatar, BottomNav, Modal, ReasonCard
-        └── screens/          ← Login, Cadastro, Home, Comunidade, Sos, Progresso, Perfil, Unidades
+        └── screens/          ← Login, Cadastro, Home, Comunidade, Sos, Progresso, Perfil, Unidades, Conteudos
 ```
 
 Regras do front:
@@ -260,7 +261,21 @@ Regras do front:
 ### 4.7 Comunidade
 - Categorias: `conquista` ou `ajuda`. O autor aparece só pelo apelido.
 - Apoiar e seguir são **alternâncias**: chamar de novo desfaz.
-- Ninguém segue a si mesmo. Só o autor apaga a própria publicação.
+- Ninguém segue a si mesmo. Só o autor apaga a própria publicação (apoios e comentários saem junto).
+- Feed: mais recente primeiro, 20 por página. Filtros: categoria (`conquista`/`ajuda`) ou
+  `seguindo=true` (só de quem a pessoa segue).
+- `autor.dias_sem_fumar` = dias inteiros de `segundos_sem_fumar` do autor (mesma regra do `/progresso`).
+- O feed **nunca** expõe e-mail: só `id_usuario`, `apelido`, `foto_perfil` e `dias_sem_fumar` (RNF04).
+- Textos de publicação (até 500) e comentário (até 300) têm os espaços das pontas removidos; texto
+  só com espaços é recusado (422).
+- O front mostra a regra da comunidade ("não compartilhe telefone, endereço...") e, num pedido de
+  ajuda, um atalho para o SOS.
+
+### 4.7.1 Conteúdos educativos
+- 5 textos curtos escritos pela equipe a partir de fontes oficiais (INCA e Prefeitura de SP), cada
+  um com `fonte` e `link`. Ficam no `CONTEUDOS` do `dados_iniciais.py`.
+- Categorias: `fissura`, `saude`, `abstinencia`, `tratamento`, `mitos`.
+- O front guarda a última lista no aparelho (`vsf:conteudos`) para ler sem internet; sair da conta apaga.
 
 ### 4.8 SOS e funcionamento sem internet (RNF02)
 - O SOS grava a crise (`POST /crises`) **e** um registro (`POST /registros`): `vontade` com
@@ -309,7 +324,7 @@ Regras do front:
 | `seguidor` | `id_seguidor` PK/FK → usuario · `id_seguido` PK/FK → usuario |
 | `unidade_saude` | `id_unidade` PK · `nome` String(120) · `tipo` String(10) (`UBS`/`CAPS AD`) · `endereco` String(200) · `telefone` String(20) nulo · `latitude` Float · `longitude` Float |
 | `usuario_unidade` | `id_usuario` PK/FK · `id_unidade` PK/FK |
-| `conteudo` | `id_conteudo` PK · `titulo` String(120) · `categoria` String(40) · `resumo` Text · `data_publicacao` Date nulo |
+| `conteudo` | `id_conteudo` PK · `titulo` String(120) · `categoria` String(40) · `resumo` Text · `data_publicacao` Date nulo · `fonte` String(120) nulo · `link` String(300) nulo (Sprint 4) |
 | `usuario_conteudo` | `id_usuario` PK/FK · `id_conteudo` PK/FK |
 
 Observações:
@@ -323,7 +338,9 @@ Observações:
   - ✅ os 6 marcos da seção 4.6 em `conquista` (Sprint 2);
   - ✅ 479 UBS e 35 CAPS AD de São Paulo em `unidade_saude`, lidos de
     `backend/dados/unidades_saude.csv` (Sprint 3). Unidade com mesmo `nome` e `tipo` é atualizada;
-  - ⏳ 5 conteúdos educativos em `conteudo` (Sprint 4).
+  - ✅ 5 conteúdos educativos em `conteudo`, com fonte oficial (Sprint 4). Mesmo `titulo` é atualizado.
+- Coluna nova **opcional** no `models.py`: o `criar_banco.py` acrescenta sozinho (`ALTER TABLE ... ADD COLUMN`).
+  Coluna obrigatória, renomeada ou apagada: apague o `.db` e crie de novo.
 - Nunca guardar dados reais de pessoas em testes. Só dados inventados. (Unidades de saúde são
   serviços públicos, não pessoas: podem ser reais.)
 - Projeto lógico completo, DER e dicionário de dados: `docs/projeto-logico.md`.
@@ -368,8 +385,7 @@ Observações:
 
 ### 6.3 Rotas (22)
 
-**Prontas:** as 13 rotas das Sprints 0 a 3. As da Sprint 4 são o combinado para a próxima etapa:
-siga estes nomes e formatos ao criá-las.
+**Todas as 22 rotas estão prontas** (Sprints 0 a 4).
 
 | Sprint | Método e rota | Acesso | Resposta |
 | --- | --- | --- | --- |
@@ -386,14 +402,14 @@ siga estes nomes e formatos ao criá-las.
 | 3 | `POST /crises` | Token | 201 `Crise` |
 | 3 | `GET /unidades?lat=&lng=&tipo=&limite=10&salvas=false` | Pública (token opcional) | 200 lista de `Unidade` (mais perto primeiro) |
 | 3 | `POST /unidades/{id}/salvar` | Token | 200 `{"salva": true}` (alterna) |
-| 4 | `GET /publicacoes?categoria=&pagina=1` | Token | 200 `Feed` (20 por página) |
+| 4 | `GET /publicacoes?categoria=&seguindo=false&pagina=1` | Token | 200 `Feed` (20 por página) |
 | 4 | `POST /publicacoes` | Token | 201 `Publicacao` |
 | 4 | `DELETE /publicacoes/{id}` | Token | 204 (403 se não for o autor) |
 | 4 | `POST /publicacoes/{id}/apoio` | Token | 200 `{"apoiado": true, "qtd_apoios": 25}` (alterna) |
 | 4 | `GET /publicacoes/{id}/comentarios` | Token | 200 lista de `Comentario` (mais antigo primeiro) |
 | 4 | `POST /publicacoes/{id}/comentarios` | Token | 201 `Comentario` |
 | 4 | `POST /usuarios/{id}/seguir` | Token | 200 `{"seguindo": true}` (alterna; 400 se for você mesmo) |
-| 4 | `GET /conteudos?categoria=` | Pública | 200 lista de `Conteudo` |
+| 4 | `GET /conteudos?categoria=&salvos=false` | Pública (token opcional) | 200 lista de `Conteudo` |
 | 4 | `POST /conteudos/{id}/salvar` | Token | 200 `{"salvo": true}` (alterna) |
 
 ### 6.4 Formatos (JSON)
@@ -551,7 +567,8 @@ Parâmetros de `GET /unidades`:
   "tem_mais": true
 }
 ```
-Entrada de `POST /publicacoes`: `{ "texto": "...", "categoria": "ajuda", "foto": null }`
+Entrada de `POST /publicacoes`: `{ "texto": "...", "categoria": "ajuda", "foto": null }` (`foto`: data URL de até ~500 KB, como a `foto_motivo`)
+`DELETE` de quem não é o autor → 403; publicação que não existe → 404.
 
 **`Comentario`**
 ```json
@@ -562,9 +579,12 @@ Entrada de `POST /publicacoes/{id}/comentarios`: `{ "texto": "..." }`
 
 **`Conteudo`**
 ```json
-{ "id_conteudo": 2, "titulo": "Por que a vontade passa em 5 minutos", "categoria": "fissura",
-  "resumo": "...", "data_publicacao": "2026-11-10" }
+{ "id_conteudo": 1, "titulo": "A vontade de fumar passa em poucos minutos", "categoria": "fissura",
+  "resumo": "...", "data_publicacao": "2026-11-30",
+  "fonte": "INCA – Você quer parar de fumar? (2014)", "link": "https://ninho.inca.gov.br/...",
+  "salvo": false }
 ```
+`salvos=true` exige token (sem token → 401). Sem token, `salvo` é sempre `false`.
 
 ---
 
@@ -616,17 +636,22 @@ O `api.js` (função `usuarioDaApi` e objeto `CAMPOS_DA_API`) e o `state.jsx` tr
 | `addLog({ type, trigger, nivel })` | `POST /registros` `{tipo, gatilho, nivel_vontade}` | Depois recarrega o painel |
 | `progresso`, `plano`, `registros`, `conquistas` | `GET /progresso`, `/plano/hoje`, `/registros?dias=7`, `/conquistas` | Carregados juntos por `carregarProgresso()` |
 | `tempoSemFumar(agora)` | `segundos_sem_fumar` | Valor da API + tempo desde a consulta, para o contador andar |
-| `posts[].author` | `autor.apelido` (+ `autor.id_usuario`) | Sprint 4 |
-| `posts[].type` | `categoria` | Sprint 4 |
-| `posts[].apoios/comentarios` | `qtd_apoios/qtd_comentarios` | Sprint 4 |
-| `supported`, `following` | `apoiado_por_mim`, `seguindo_autor` | Sprint 4. Seguir é por `id_usuario`, não por nome |
+| `carregarFeed(filtro, pagina)` | `GET /publicacoes` | filtro: `todos`, `conquista`, `ajuda`, `seguindo`. A tela usa os nomes da API (`autor.apelido`, `qtd_apoios`...) |
+| `publicar({ texto, categoria, foto })` / `apagarPublicacao(id)` | `POST` / `DELETE /publicacoes` | |
+| `apoiar(id)` | `POST /publicacoes/{id}/apoio` | Devolve `{ apoiado, qtd_apoios }` |
+| `verComentarios(id)` / `comentar(id, texto)` | `GET` / `POST /publicacoes/{id}/comentarios` | |
+| `seguir(idUsuario)` | `POST /usuarios/{id}/seguir` | Por `id_usuario`, não por nome |
+| `buscarConteudos({ categoria, salvos })` / `salvarConteudo(id)` | `GET /conteudos` / `POST /conteudos/{id}/salvar` | |
+Essas funções devolvem `{ ok: true, dados }` ou `{ ok: false, msg }` (função `chamar` do `state.jsx`).
 | `registrarCrise({ intensidade, estrategia, resultado })` | `POST /crises` + `POST /registros` | Sem internet, vai para a fila (seção 4.8) |
 | `buscarUnidades({ lat, lng, tipo, salvas })` | `GET /unidades` | Pede 15 unidades |
 | `salvarUnidade(id)` | `POST /unidades/{id}/salvar` | Devolve `{ ok, salva }` |
 | `pendentes` | (fila no aparelho) | Quantos envios esperam internet |
 
 **Removidos do front** (não recriar): `computeStats()`, `dailyLimit()` e `MILESTONES` (Sprint 2;
-os cálculos vêm da API) e `addCrise()` (Sprint 3; trocado por `registrarCrise()`).
+os cálculos vêm da API), `addCrise()` (Sprint 3; trocado por `registrarCrise()`) e, na Sprint 4,
+`addPost()`, `toggleSupport()`, `toggleFollow()`, os posts de exemplo (`seedPosts`) e os campos locais
+`supported`/`following`.
 
 Token: fica no `localStorage` com a chave `vsf:token` e vai em toda chamada como
 `Authorization: Bearer ...`. Resposta 401 com token → o `api.js` apaga o token e dispara o evento
@@ -653,11 +678,11 @@ Use esta tabela para conferir se uma funcionalidade está ligada de ponta a pont
 | RF08 | Botão SOS (crise) | `Sos.jsx` | `registrarCrise()` | `POST /crises` + `POST /registros` | `registro_crise`, `registro_consumo` | 3 | ✅ (funciona offline) |
 | RF02, RF08 | Porquê no SOS sem internet | `Sos.jsx`, `ReasonCard.jsx` | cópia do perfil (`vsf:copia`) | `GET /usuarios/me` | `usuario` | 3 | ✅ |
 | RF09 | UBS e CAPS AD próximos | `Unidades.jsx` (pelo card "Precisa de ajuda?" e pelo SOS) | `buscarUnidades()`, `salvarUnidade()` | `GET /unidades`, `POST /unidades/{id}/salvar` | `unidade_saude`, `usuario_unidade` | 3 | ✅ |
-| RF10 | Feed e publicar | `Comunidade.jsx` | `addPost()` | `GET`/`POST /publicacoes` | `publicacao` | 4 | ⏳ local |
-| RF10 | Apoiar | `Comunidade.jsx` | `toggleSupport()` | `POST /publicacoes/{id}/apoio` | `apoio` | 4 | ⏳ local |
-| RF10 | Comentar | `Comunidade.jsx` | `comentar()` (nova) | `/publicacoes/{id}/comentarios` | `comentario` | 4 | ⏳ |
-| RF10 | Seguir | `Comunidade.jsx` | `toggleFollow()` | `POST /usuarios/{id}/seguir` | `seguidor` | 4 | ⏳ local |
-| — | Conteúdos educativos | tela nova | `buscarConteudos()` (nova) | `GET /conteudos` | `conteudo`, `usuario_conteudo` | 4 | ⏳ |
+| RF10 | Feed, publicar e apagar | `Comunidade.jsx` | `carregarFeed()`, `publicar()`, `apagarPublicacao()` | `GET`/`POST`/`DELETE /publicacoes` | `publicacao` | 4 | ✅ |
+| RF10 | Apoiar | `Comunidade.jsx` | `apoiar()` | `POST /publicacoes/{id}/apoio` | `apoio` | 4 | ✅ |
+| RF10 | Comentar | `Comunidade.jsx` | `verComentarios()`, `comentar()` | `/publicacoes/{id}/comentarios` | `comentario` | 4 | ✅ |
+| RF10 | Seguir | `Comunidade.jsx` | `seguir()` | `POST /usuarios/{id}/seguir` | `seguidor` | 4 | ✅ |
+| — | Conteúdos educativos | `Conteudos.jsx` (card na Home) | `buscarConteudos()`, `salvarConteudo()` | `GET /conteudos`, `POST /conteudos/{id}/salvar` | `conteudo`, `usuario_conteudo` | 4 | ✅ |
 | RF12, RNF04 | Segurança dos dados | todas | token em toda chamada (`api.js`) | `usuario_atual` | `usuario.senha_hash` | 1 | ✅ |
 | — | Metas de hoje (checklist) | `Home.jsx` | `toggleGoal()` | (sem API) | (sem tabela) | — | fica no aparelho |
 
@@ -673,8 +698,8 @@ Use esta tabela para conferir se uma funcionalidade está ligada de ponta a pont
 | 1 | 13/11 a 19/11 | Conta, login, cadastro e perfil | ✅ |
 | 2 | 20/11 a 26/11 | Home com progresso real e registros | ✅ |
 | 3 | 27/11 a 03/12 | SOS offline e mapa do SUS | ✅ |
-| 4 | 04/12 a 10/12 | Comunidade e conteúdos | próxima |
-| 5 | 11/12 a 17/12 | Deploy na AWS, testes, apresentação | |
+| 4 | 04/12 a 10/12 | Comunidade e conteúdos | ✅ (entregue em 30/11) |
+| 5 | 11/12 a 17/12 | Deploy na AWS, testes, apresentação | próxima |
 
 ### Git
 - Ninguém envia direto para a `main`. Cada card do Trello vira uma branch: `s3-back-crises`,
@@ -719,14 +744,18 @@ Use esta tabela para conferir se uma funcionalidade está ligada de ponta a pont
 - Sprint 3: `docs/projeto-logico.md` com DER e dicionário de dados; 479 UBS e 35 CAPS AD no
   `dados_iniciais.py`; rotas `/crises` e `/unidades`; SOS gravando na API com fila offline; app
   abre sem internet; tela "Ajuda perto de você".
+- Sprint 4: comunidade real (publicar, apagar, apoiar, comentar, seguir, aba "Seguindo"); 5
+  conteúdos educativos com fonte oficial e tela "Aprenda sobre parar"; migração simples no
+  `criar_banco.py`.
 
 **Pendências:**
-- Banco: colocar o `docs/der.png` no documento do PI (DER e Quadro 8, agora com `apoio` e
-  `seguidor`); conferir os dados das unidades (lista em `backend/dados/FONTES.md`); preparar os
-  5 conteúdos educativos para a Sprint 4.
-- Back (Sprint 4): rotas de publicações, comentários, apoio, seguir e conteúdos.
-- Front (Sprint 4): Comunidade lendo da API; tela de conteúdos.
-- Card próprio: atualizar o Vite (alerta do `npm audit`), testando antes de subir.
+- Banco: colocar o `docs/der.png` (versão da Sprint 4) no documento do PI (DER e Quadro 8);
+  conferir os dados das unidades (lista em `backend/dados/FONTES.md`).
+- Antes do deploy (Sprint 5): atualizar o Vite (alerta do `npm audit`); trocar SQLite por
+  PostgreSQL no RDS (só a `DATABASE_URL`); HTTPS; `CORS_ORIGINS` com o endereço real; nova
+  `SECRET_KEY` só no servidor.
+- Ideias para depois da entrega: denunciar publicação/comentário (moderação); limite de
+  publicações por minuto (anti-spam); apagar o próprio comentário.
 
 **Decisões em aberto:**
 - Trocar a navegação do front para `react-router` (o botão "voltar" do celular hoje fecha o app).
@@ -741,9 +770,9 @@ Cole este arquivo inteiro e depois um destes pedidos:
 **Banco**
 ```
 Siga o CONTEXTO_IA.md acima. Este é o meu dados_iniciais.py atual: [cole].
-Tarefa: [ex.: adicionar os 5 conteúdos educativos em conteudo], com os campos da seção 5, sem
-duplicar o que já existe (igual às funções gravar_marcos e gravar_unidades). Inclua o teste em
-tests/test_dados_iniciais.py e cite a fonte de cada conteúdo. Antes do código, liste o que vai
+Tarefa: [ex.: completar os telefones das UBS da região Leste no unidades_saude.csv], sem
+duplicar o que já existe (as funções gravar_* atualizam pelo nome). Rode o pytest e cite a fonte
+de cada dado no backend/dados/FONTES.md. Antes do código, liste o que vai
 criar e alterar.
 ```
 
@@ -751,7 +780,7 @@ criar e alterar.
 ```
 Siga o CONTEXTO_IA.md acima. Estes são os arquivos atuais: [cole schemas.py, models.py e um router
 pronto parecido, ex.: registros.py].
-Tarefa: criar a rota [ex.: POST /publicacoes] exatamente como nas seções 4 e 6.
+Tarefa: [ex.: permitir que o autor apague o próprio comentário], seguindo as seções 4 e 6.
 Use usuario_atual para identificar o usuário e as funções do datas.py para datas.
 Fórmulas vão no calculos.py. Inclua os testes em backend/tests (pytest, usando a fixture "cliente"
 do conftest.py). Antes do código, liste o que vai criar e alterar.
@@ -760,8 +789,8 @@ do conftest.py). Antes do código, liste o que vai criar e alterar.
 **Front-end**
 ```
 Siga o CONTEXTO_IA.md acima. Estes são os arquivos atuais: [cole api.js, state.jsx e a tela].
-Tarefa: trocar a função [ex.: addPost()] do state.jsx para chamar a rota da seção 6 usando api()
-do api.js, traduzindo os nomes pela seção 8. Não use fetch dentro das telas.
+Tarefa: [ex.: mostrar um botão para apagar o próprio comentário] usando uma função do state.jsx
+que chama a rota da seção 6 com api() do api.js, com os nomes da seção 8. Não use fetch dentro das telas.
 Antes do código, liste as diferenças.
 ```
 

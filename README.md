@@ -11,9 +11,9 @@ PWA de apoio para parar ou reduzir o cigarro. Projeto Integrador – GTI – Sen
 > **Vai usar IA?** Entregue primeiro o arquivo [`CONTEXTO_IA.md`](CONTEXTO_IA.md) inteiro. Ele é a
 > fonte da verdade do projeto: rotas, campos, tabelas, regras e o que já está pronto.
 
-**Situação:** Sprints 0 a 3 concluídas (cadastro, login, perfil, diário, progresso, plano do
-dia, marcos de saúde, SOS que funciona sem internet e UBS/CAPS AD mais próximos). Próxima:
-Sprint 4 (comunidade e conteúdos). Modelo do banco: [`docs/projeto-logico.md`](docs/projeto-logico.md).
+**Situação:** Sprints 0 a 4 concluídas (cadastro, login, perfil, diário, progresso, plano do
+dia, marcos de saúde, SOS que funciona sem internet, UBS/CAPS AD mais próximos, comunidade e
+conteúdos educativos). Próxima: Sprint 5 (deploy na AWS e apresentação). Modelo do banco: [`docs/projeto-logico.md`](docs/projeto-logico.md).
 
 ---
 
@@ -105,6 +105,7 @@ Saída esperada (resumida):
 Banco pronto com 15 tabelas: ...
 Marcos de saúde: 6 criados agora, 6 no banco.
 Unidades de saúde: 514 criadas e 0 atualizadas agora; 479 UBS e 35 CAPS AD no banco.
+Conteúdos educativos: 5 criados e 0 atualizados agora; 5 no banco.
 ```
 
 Isso cria o arquivo `vida_sem_fumaca.db`. Pode rodar o `dados_iniciais.py` de novo quando quiser:
@@ -117,7 +118,7 @@ Se alguém corrigir um telefone no `backend/dados/unidades_saude.csv`, é só ro
 pytest
 ```
 
-Esperado: todos passando (`75 passed` no fim da Sprint 3). Os testes usam um banco temporário
+Esperado: todos passando (`105 passed` no fim da Sprint 4). Os testes usam um banco temporário
 próprio, então não mexem no seu `vida_sem_fumaca.db`.
 
 ### 2.5 Ligar a API
@@ -182,9 +183,10 @@ Depois de um `git pull` que trouxe mudanças, rode de novo, conforme o caso:
 - mudou `requirements*.txt` → `pip install -r requirements-dev.txt`
 - mudou `package.json` → `npm install`
 - mudou `dados_iniciais.py` → `python dados_iniciais.py`
-- mudou `models.py` (tabela nova ou coluna nova) → apague o `vida_sem_fumaca.db`, depois
-  `python criar_banco.py` e `python dados_iniciais.py` (no MVP não usamos migrações; você perde
-  só os dados de teste da sua máquina)
+- mudou `models.py` → `python criar_banco.py` e depois `python dados_iniciais.py`. Tabela nova ou
+  coluna nova **opcional**: o `criar_banco.py` cria/acrescenta sozinho e mostra
+  `Colunas acrescentadas agora: ...` (foi o caso da Sprint 4). Se ele pedir, apague o
+  `vida_sem_fumaca.db` e rode os dois de novo (você perde só os dados de teste da sua máquina)
 
 ---
 
