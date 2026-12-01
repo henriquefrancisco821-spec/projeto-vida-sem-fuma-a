@@ -244,6 +244,9 @@ class Conteudo(Base):
 
     id_conteudo: Mapped[int] = mapped_column(primary_key=True)
     titulo: Mapped[str] = mapped_column(String(120))
-    categoria: Mapped[str] = mapped_column(String(40))
+    categoria: Mapped[str] = mapped_column(String(40))  # fissura, saude, abstinencia, tratamento, mitos
     resumo: Mapped[str] = mapped_column(Text)
     data_publicacao: Mapped[Optional[date]] = mapped_column(Date)
+    # Sprint 4: todo conteúdo de saúde cita de onde veio (nome e link da fonte oficial)
+    fonte: Mapped[Optional[str]] = mapped_column(String(120))
+    link: Mapped[Optional[str]] = mapped_column(String(300))
