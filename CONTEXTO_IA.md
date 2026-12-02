@@ -1,6 +1,6 @@
 # Vida Sem Fumaça — Contexto do projeto para IA
 
-> Atualizado em 30/11/2026 · Sprints 0 a 4 concluídas · próxima: Sprint 5 (deploy na AWS e apresentação)
+> Atualizado em 01/12/2026 · Sprints 0 a 5 concluídas no código · falta: fazer o deploy (guia em `docs/deploy-aws.md`) e apresentar
 >
 > Para instalar e rodar o projeto, veja o `README.md`.
 >
@@ -79,14 +79,14 @@ Arquitetura em 3 camadas, cliente-servidor:
 
 | Camada | Tecnologia | Versão | Equipe |
 | --- | --- | --- | --- |
-| Front-end | React + Vite, PWA com service worker próprio (`public/sw.js`) | React 18, Vite 5 | Henrique e Felipe |
+| Front-end | React + Vite, PWA com service worker próprio (`public/sw.js`) | React 18, Vite 6.4 (roda com Node 18+) | Henrique e Felipe |
 | Back-end | Python + FastAPI + Uvicorn | Python 3.11+, FastAPI 0.162 | Yago e Oliver |
 | Banco | SQLAlchemy 2 (estilo `Mapped`/`mapped_column`) | SQLAlchemy 2.1 | Daniel e Leonardo |
 | Banco em desenvolvimento | SQLite (arquivo `vida_sem_fumaca.db`) | — | — |
-| Banco na entrega | PostgreSQL no Amazon RDS (troca só a `DATABASE_URL` no `.env`) | — | — |
+| Banco na entrega | PostgreSQL no Amazon RDS (troca só a `DATABASE_URL` no `.env`), driver `psycopg` 3 | PostgreSQL 16 | — |
 | Senha | bcrypt | 5.0 | Back |
 | Token de login | JWT (PyJWT), algoritmo HS256, validade 7 dias | 2.15 | Back |
-| Hospedagem (Sprint 5) | AWS: RDS, API em contêiner Docker, front no S3 + CloudFront | — | Todos |
+| Hospedagem (Sprint 5) | AWS us-east-2: app no Amplify Hosting; API numa EC2 (Ubuntu 24.04, serviço systemd) com HTTPS pelo CloudFront (plano Free); banco no RDS. Passo a passo: `docs/deploy-aws.md` | — | Todos |
 
 Bibliotecas do back-end (`backend/requirements.txt`):
 
@@ -99,6 +99,7 @@ bcrypt==5.0.0
 PyJWT==2.15.1
 email-validator==2.3.0
 tzdata==2026.6
+psycopg[binary]==3.3.9
 ```
 
 Bibliotecas só de desenvolvimento (`backend/requirements-dev.txt`, não vão para o servidor):
@@ -113,6 +114,11 @@ Testes automáticos: `pytest` dentro de `backend`. Eles usam um banco **temporá
 `tests/conftest.py`), então nunca mexem no `vida_sem_fumaca.db` de ninguém. Toda regra nova de
 negócio entra com teste.
 
+Os mesmos testes rodam no PostgreSQL: `TESTES_DATABASE_URL=postgresql://...  pytest` (use um banco
+vazio, só de testes: eles apagam as tabelas). No GitHub, o arquivo `.github/workflows/testes.yml`
+roda tudo sozinho em cada Pull Request: back no SQLite e no PostgreSQL, build do front e
+`npm audit`. PR com X vermelho não entra.
+
 ---
 
 ## 3. Estrutura de pastas
@@ -121,10 +127,14 @@ negócio entra com teste.
 projeto/
 ├── CONTEXTO_IA.md            ← este arquivo
 ├── README.md                 ← como instalar e rodar (Windows e Linux)
+├── amplify.yml               ← build do app no AWS Amplify (Sprint 5)
+├── .github/workflows/testes.yml ← testes automáticos em todo PR (Sprint 5)
+├── deploy/                   ← arquivos do servidor: preparar_servidor.sh, atualizar_servidor.sh, serviço systemd
 ├── .gitignore                ← ignora .env, .venv, *.db, node_modules, dist, .pytest_cache
 ├── docs/
 │   ├── projeto-logico.md     ← modelo lógico, DER e dicionário de dados (equipe Banco)
-│   └── der.png               ← figura do DER para o documento do PI
+│   ├── der.png               ← figura do DER para o documento do PI
+│   └── deploy-aws.md         ← passo a passo do deploy na AWS (Sprint 5)
 ├── backend/
 │   ├── requirements.txt      ← bibliotecas da API
 │   ├── requirements-dev.txt  ← + pytest e httpx2 (só para quem desenvolve)
@@ -139,7 +149,8 @@ projeto/
 │   ├── app/
 │   │   ├── __init__.py
 │   │   ├── main.py           ← cria a API, CORS, inclui os routers, rota /health
-│   │   ├── database.py       ← engine, SessionLocal, Base, get_db (liga as FKs no SQLite)
+│   │   ├── database.py       ← engine, SessionLocal, Base, get_db (FKs no SQLite; PostgreSQL com psycopg)
+│   │   ├── limite_login.py   ← 5 senhas erradas em 15 min bloqueiam o e-mail por 15 min (Sprint 5)
 │   │   ├── models.py         ← as 15 tabelas (equipe Banco)
 │   │   ├── schemas.py        ← formatos de entrada/saída (Pydantic)
 │   │   ├── seguranca.py      ← hash de senha, token JWT, usuario_atual, usuario_opcional
@@ -161,6 +172,8 @@ projeto/
 │       ├── test_rotas_s2.py  ← rotas da Sprint 2 de ponta a ponta
 │       ├── test_rotas_s3.py  ← crises, unidades e distância
 │       ├── test_rotas_s4.py  ← comunidade, seguir e conteúdos
+│       ├── test_producao.py  ← limite de login e CORS (Sprint 5)
+│       └── test_banco.py     ← endereço do banco (PostgreSQL)
 │       └── test_dados_iniciais.py ← CSV das unidades e o script de dados iniciais
 └── frontend/
     ├── index.html
@@ -603,11 +616,15 @@ Entrada de `POST /publicacoes/{id}/comentarios`: `{ "texto": "..." }`
    tem conta).
 9. Antes de todo `git add`: `git status -u`. Não podem aparecer `.env`, `*.db`, `.venv`,
    `node_modules` nem `.pytest_cache`.
-10. Dependências do front: `npm audit` aponta um alerta no Vite/esbuild que afeta **só o servidor
-    de desenvolvimento**. Nunca rode `npm audit fix --force` sem testar (ele troca versões e pode
-    quebrar o app). Por isso o `vite.config.js` não tem `host: true`: o servidor fica fechado na
-    sua máquina. Para testar no celular, use `npm run dev -- --host` só em Wi-Fi de confiança.
-    A atualização do Vite será um card próprio.
+10. Dependências do front: o `npm audit` está **zerado** desde a Sprint 5 (Vite 6.4.6). Nunca rode
+    `npm audit fix --force` sem testar (ele troca versões e pode quebrar o app); o teste automático
+    do GitHub barra PR com vulnerabilidade alta. O `vite.config.js` continua sem `host: true`.
+11. Login: 5 senhas erradas para o mesmo e-mail em 15 minutos bloqueiam esse e-mail por 15 minutos
+    (resposta 429, com a mensagem pronta). Conta também e-mail que não existe, para não revelar nada.
+12. Produção (AWS): `SECRET_KEY` nova, gerada no servidor; `.env` com `chmod 600`, dono `vsf`; a API
+    roda com o usuário `vsf` (sem poderes de administrador); só o CloudFront chega na porta 8000 e só
+    a EC2 chega no banco; `CORS_ORIGINS` só com o endereço do Amplify; `MOSTRAR_DOCS=false` desliga
+    o `/docs` se quiserem.
 
 ---
 
@@ -699,7 +716,7 @@ Use esta tabela para conferir se uma funcionalidade está ligada de ponta a pont
 | 2 | 20/11 a 26/11 | Home com progresso real e registros | ✅ |
 | 3 | 27/11 a 03/12 | SOS offline e mapa do SUS | ✅ |
 | 4 | 04/12 a 10/12 | Comunidade e conteúdos | ✅ (entregue em 30/11) |
-| 5 | 11/12 a 17/12 | Deploy na AWS, testes, apresentação | próxima |
+| 5 | 11/12 a 17/12 | Deploy na AWS, testes, apresentação | código ✅ (01/12) · deploy e apresentação a fazer |
 
 ### Git
 - Ninguém envia direto para a `main`. Cada card do Trello vira uma branch: `s3-back-crises`,
@@ -747,19 +764,24 @@ Use esta tabela para conferir se uma funcionalidade está ligada de ponta a pont
 - Sprint 4: comunidade real (publicar, apagar, apoiar, comentar, seguir, aba "Seguindo"); 5
   conteúdos educativos com fonte oficial e tela "Aprenda sobre parar"; migração simples no
   `criar_banco.py`.
+- Sprint 5: PostgreSQL (driver, testes rodando nos dois bancos); limite de tentativas de login;
+  `/docs` configurável; CORS sem credenciais; botão "voltar" do celular funcionando (histórico do
+  navegador, endereços `#home`, `#sos`...); Vite 6.4.6 com `npm audit` zerado; testes automáticos
+  no GitHub; arquivos de deploy e guia `docs/deploy-aws.md`.
 
 **Pendências:**
 - Banco: colocar o `docs/der.png` (versão da Sprint 4) no documento do PI (DER e Quadro 8);
   conferir os dados das unidades (lista em `backend/dados/FONTES.md`).
-- Antes do deploy (Sprint 5): atualizar o Vite (alerta do `npm audit`); trocar SQLite por
-  PostgreSQL no RDS (só a `DATABASE_URL`); HTTPS; `CORS_ORIGINS` com o endereço real; nova
-  `SECRET_KEY` só no servidor.
+- Todos: fazer o deploy seguindo `docs/deploy-aws.md` e ensaiar o roteiro da etapa 10.
+- Depois da apresentação: apagar os recursos da AWS (etapa 11 do guia).
 - Ideias para depois da entrega: denunciar publicação/comentário (moderação); limite de
   publicações por minuto (anti-spam); apagar o próprio comentário.
 
 **Decisões em aberto:**
-- Trocar a navegação do front para `react-router` (o botão "voltar" do celular hoje fecha o app).
-- Onde guardar o token no aparelho (localStorage no MVP; avaliar alternativas na Sprint 5).
+- Token no `localStorage`: simples e suficiente para o MVP. Numa versão real, avaliar cookie
+  `HttpOnly` (o JavaScript não consegue ler, o que protege contra roubo por XSS).
+- O botão "voltar" foi resolvido com o histórico do navegador (sem `react-router`); se o app
+  crescer, o `react-router` passa a valer a pena.
 
 ---
 

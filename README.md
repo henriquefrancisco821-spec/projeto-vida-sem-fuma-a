@@ -11,9 +11,10 @@ PWA de apoio para parar ou reduzir o cigarro. Projeto Integrador – GTI – Sen
 > **Vai usar IA?** Entregue primeiro o arquivo [`CONTEXTO_IA.md`](CONTEXTO_IA.md) inteiro. Ele é a
 > fonte da verdade do projeto: rotas, campos, tabelas, regras e o que já está pronto.
 
-**Situação:** Sprints 0 a 4 concluídas (cadastro, login, perfil, diário, progresso, plano do
-dia, marcos de saúde, SOS que funciona sem internet, UBS/CAPS AD mais próximos, comunidade e
-conteúdos educativos). Próxima: Sprint 5 (deploy na AWS e apresentação). Modelo do banco: [`docs/projeto-logico.md`](docs/projeto-logico.md).
+**Situação:** código das Sprints 0 a 5 concluído (cadastro, login, perfil, diário, progresso,
+plano do dia, marcos de saúde, SOS que funciona sem internet, UBS/CAPS AD mais próximos,
+comunidade, conteúdos educativos e preparação para produção). Falta: o deploy na AWS, com o passo
+a passo em [`docs/deploy-aws.md`](docs/deploy-aws.md), e a apresentação. Modelo do banco: [`docs/projeto-logico.md`](docs/projeto-logico.md).
 
 ---
 
@@ -118,7 +119,7 @@ Se alguém corrigir um telefone no `backend/dados/unidades_saude.csv`, é só ro
 pytest
 ```
 
-Esperado: todos passando (`105 passed` no fim da Sprint 4). Os testes usam um banco temporário
+Esperado: todos passando (`115 passed` no fim da Sprint 5). Os testes usam um banco temporário
 próprio, então não mexem no seu `vida_sem_fumaca.db`.
 
 ### 2.5 Ligar a API
@@ -232,6 +233,9 @@ Depois de um `git pull` que trouxe mudanças, rode de novo, conforme o caso:
 | `npm: command not found` | Node.js não instalado | Seção 1 |
 | `pathspec ... did not match any files` no `git add` | Caminho relativo à pasta errada | Confira em que pasta o terminal está (`pwd`) |
 | `ZoneInfoNotFoundError` (Windows) | Faltou o pacote `tzdata` | `pip install -r requirements-dev.txt` |
+| `No module named 'psycopg'` | Faltou instalar a biblioteca nova da Sprint 5 | `pip install -r requirements-dev.txt` |
+| "Muitas tentativas de login" | 5 senhas erradas seguidas no mesmo e-mail | Espere 15 minutos, ou reinicie a API no seu computador (a contagem fica na memória) |
+| Tela antiga depois de atualizar o app | Cache do service worker | Recarregue com `Ctrl + Shift + R` |
 
 ---
 
@@ -242,7 +246,11 @@ projeto/
 ├── CONTEXTO_IA.md   ← fonte da verdade (contrato, regras, situação)
 ├── README.md        ← este arquivo
 ├── backend/         ← API FastAPI, modelos do banco, testes
-└── frontend/        ← PWA React + Vite
+├── frontend/        ← PWA React + Vite
+├── deploy/          ← scripts e serviço do servidor da AWS
+├── docs/            ← projeto lógico do banco e guia de deploy na AWS
+├── amplify.yml      ← build do app no AWS Amplify
+└── .github/         ← testes automáticos em todo Pull Request
 ```
 
 Detalhes de cada arquivo: seção 3 do `CONTEXTO_IA.md`.

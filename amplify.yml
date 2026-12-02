@@ -1,0 +1,43 @@
+# Configuração do AWS Amplify Hosting (usada quando o Amplify é ligado ao GitHub).
+# O projeto é um "monorepo": o app fica na pasta frontend/.
+version: 1
+applications:
+  - appRoot: frontend
+    frontend:
+      phases:
+        preBuild:
+          commands:
+            - npm ci
+        build:
+          commands:
+            # VITE_API_URL vem das "Environment variables" do painel do Amplify
+            - npm run build
+      artifacts:
+        baseDirectory: dist
+        files:
+          - '**/*'
+      cache:
+        paths:
+          - node_modules/**/*
+      customHeaders:
+        # Cabeçalhos de segurança em todas as páginas
+        - pattern: '**/*'
+          headers:
+            - key: X-Content-Type-Options
+              value: nosniff
+            - key: X-Frame-Options
+              value: DENY
+            - key: Referrer-Policy
+              value: strict-origin-when-cross-origin
+            - key: Permissions-Policy
+              value: geolocation=(self), camera=(), microphone=()
+        # O service worker e o index.html precisam ser buscados sempre de novo,
+        # senão o celular fica preso numa versão antiga do app
+        - pattern: 'sw.js'
+          headers:
+            - key: Cache-Control
+              value: no-cache
+        - pattern: 'index.html'
+          headers:
+            - key: Cache-Control
+              value: no-cache
