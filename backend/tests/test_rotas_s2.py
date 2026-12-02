@@ -9,7 +9,6 @@ from app.database import SessionLocal
 from app.models import RegistroConsumo, Usuario
 
 _numero = count(1)
-AGORA = datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 def cadastrar(cliente, perfil="fuma", cigarros=20, preco=12.5, dias=None, gatilhos=("Café",)):
@@ -26,7 +25,10 @@ def cadastrar(cliente, perfil="fuma", cigarros=20, preco=12.5, dias=None, gatilh
 
 
 def viajar_no_tempo(id_usuario, inicio_horas_atras, cigarro_horas_atras=None):
-    """Muda as datas no banco para simular dias de jornada."""
+    """Muda as datas no banco para simular dias de jornada.
+    O "agora" é calculado aqui, na hora (e não uma vez só ao carregar o arquivo):
+    senão, quanto mais testes rodam antes, mais segundos de diferença aparecem."""
+    AGORA = datetime.now(timezone.utc).replace(tzinfo=None)
     db = SessionLocal()
     db.execute(update(Usuario).where(Usuario.id_usuario == id_usuario)
                .values(data_inicio=AGORA - timedelta(hours=inicio_horas_atras)))

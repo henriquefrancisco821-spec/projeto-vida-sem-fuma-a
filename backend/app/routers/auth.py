@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import limite_login
 from app.database import get_db
 from app.datas import agora_utc
 from app.models import GatilhoUsuario, Usuario
@@ -58,8 +59,19 @@ def cadastrar(dados: CadastroIn, db: Session = Depends(get_db)):
 
 @router.post("/login", response_model=TokenOut)
 def login(dados: LoginIn, db: Session = Depends(get_db)):
-    usuario = db.scalar(select(Usuario).where(Usuario.email == dados.email.lower()))
+    email = dados.email.lower()
+    # Muitas senhas erradas seguidas para este e-mail: bloqueia antes de testar a senha
+    minutos = limite_login.minutos_de_bloqueio(email)
+    if minutos:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            f"Muitas tentativas de login. Tente de novo em {minutos} minuto{'s' if minutos > 1 else ''}.",
+            headers={"Retry-After": str(minutos * 60)},
+        )
+    usuario = db.scalar(select(Usuario).where(Usuario.email == email))
     # Mesma mensagem para e-mail inexistente e senha errada: não revela quem tem conta
     if usuario is None or not verificar_senha(dados.senha, usuario.senha_hash):
+        limite_login.registrar_erro(email)  # conta também e-mail que não existe (não revela nada)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, LOGIN_INVALIDO)
+    limite_login.limpar(email)
     return TokenOut(access_token=criar_token(usuario.id_usuario), usuario=montar_usuario(usuario))
