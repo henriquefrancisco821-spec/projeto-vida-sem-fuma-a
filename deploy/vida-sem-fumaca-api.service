@@ -1,0 +1,24 @@
+# Serviço do systemd: liga a API sozinha quando o servidor inicia e religa se ela cair.
+# Instalado pelo deploy/preparar_servidor.sh em /etc/systemd/system/
+[Unit]
+Description=Vida Sem Fumaça - API (FastAPI)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Roda com um usuário próprio, sem poderes de administrador (menor privilégio)
+User=vsf
+Group=vsf
+WorkingDirectory=/opt/vida-sem-fumaca/backend
+# 1 processo: o limite de tentativas de login fica na memória deste processo
+ExecStart=/opt/vida-sem-fumaca/backend/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips=*
+Restart=always
+RestartSec=3
+# Proteções extras do systemd: a API não consegue alterar o sistema nem virar administradora
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
