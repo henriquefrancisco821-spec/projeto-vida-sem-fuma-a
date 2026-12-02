@@ -1,6 +1,6 @@
 # Projeto lógico do banco de dados — Vida Sem Fumaça
 
-> Equipe Banco (Daniel e Leonardo) · Atualizado em 30/11/2026 (Sprint 4)
+> Equipe Banco (Daniel e Leonardo) · Atualizado em 01/12/2026 (Sprint 5)
 >
 > Este documento descreve o banco **como ele está no código** (`backend/app/models.py`). O
 > dicionário de dados (seção 5) foi gerado a partir do próprio `models.py`, então não pode
@@ -8,8 +8,13 @@
 
 ## 1. Visão geral
 
-- **SGBD:** SQLite no desenvolvimento (arquivo `backend/vida_sem_fumaca.db`) e PostgreSQL no
-  Amazon RDS na entrega. O código não muda: só a `DATABASE_URL` do `.env`.
+- **SGBD:** SQLite no desenvolvimento (arquivo `backend/vida_sem_fumaca.db`) e **PostgreSQL 16**
+  no Amazon RDS na entrega. O código não muda: só a `DATABASE_URL` do `.env`
+  (`postgresql://usuario:senha@endereco-do-rds:5432/vida_sem_fumaca`). O driver é o `psycopg` 3.
+- **Conferido no PostgreSQL (Sprint 5):** os mesmos testes automáticos rodam nos dois bancos
+  (`TESTES_DATABASE_URL=... pytest`), e o `criar_banco.py` (com a migração simples) e o
+  `dados_iniciais.py` funcionam igual. O PostgreSQL é mais rígido que o SQLite: recusa texto maior
+  que o tamanho da coluna e já vem com as chaves estrangeiras ligadas.
 - **Mapeamento objeto-relacional:** SQLAlchemy 2. Cada classe do `models.py` é uma tabela; as
   tabelas associativas (N:N) são objetos `Table`.
 - **Criação:** `python criar_banco.py` (tabelas) e depois `python dados_iniciais.py` (dados fixos).
