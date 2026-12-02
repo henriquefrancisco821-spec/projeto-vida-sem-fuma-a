@@ -13,16 +13,39 @@ import Conteudos from './screens/Conteudos.jsx'
 
 const SCREENS = { home: Home, comunidade: Comunidade, sos: Sos, progresso: Progresso, perfil: Perfil, unidades: Unidades, conteudos: Conteudos }
 
+// Tela a partir do endereço (#comunidade, #sos...). Assim, recarregar a página mantém a tela.
+const telaDoEndereco = () => {
+  const tela = window.location.hash.slice(1)
+  return tela in SCREENS ? tela : 'home'
+}
+
 export default function App() {
   const { me, carregando } = useApp()
-  const [screen, setScreen] = useState('home')
+  const [screen, setScreen] = useState(telaDoEndereco)
   const [pending, setPending] = useState(null) // e-mail e senha vindos da tela de login, antes do cadastro
 
-  const go = (s) => setScreen(s)
+  // Cada troca de tela vira uma "página" no histórico do navegador.
+  // Assim, o botão "voltar" do celular volta para a tela anterior em vez de fechar o app.
+  const go = (s) => {
+    if (s === screen) return
+    window.history.pushState({ tela: s }, '', `#${s}`)
+    setScreen(s)
+  }
+
+  // Botão "voltar" (ou "avançar") do navegador/celular
+  useEffect(() => {
+    window.history.replaceState({ tela: screen }, '', `#${screen}`)
+    const voltar = (e) => setScreen(e.state?.tela in SCREENS ? e.state.tela : telaDoEndereco())
+    window.addEventListener('popstate', voltar)
+    return () => window.removeEventListener('popstate', voltar)
+  }, [])
 
   // Ao sair da conta, a próxima entrada começa sempre pela tela inicial
   useEffect(() => {
-    if (!me) setScreen('home')
+    if (!me) {
+      setScreen('home')
+      window.history.replaceState({ tela: 'home' }, '', '#home')
+    }
   }, [me])
 
   if (carregando) {

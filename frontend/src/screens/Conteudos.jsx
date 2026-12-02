@@ -67,7 +67,8 @@ export default function Conteudos({ go }) {
       <div className="chips" role="tablist">
         {ABAS.map(([valor, rotulo]) => (
           <button key={rotulo} role="tab" aria-selected={aba === valor}
-            className={`chip ${aba === valor ? 'on' : ''}`} onClick={() => setAba(valor)}>{rotulo}</button>
+            className={`chip ${aba === valor ? 'on' : ''}`}
+            onClick={() => { if (valor !== aba) { setLista(null); setAba(valor) } }}>{rotulo}</button>
         ))}
       </div>
 
